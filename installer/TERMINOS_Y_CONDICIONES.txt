@@ -1,0 +1,115 @@
+﻿================================================================================
+         TÉRMINOS Y CONDICIONES DE USO Y ACUERDO DE LICENCIA (EULA)
+                   MediaDownloader Ultra 4.4 — Lunysse
+================================================================================
+
+Por favor, lee detenidamente estos Términos y Condiciones antes de instalar o
+utilizar MediaDownloader Ultra ("el Software"). Al marcar "Acepto el acuerdo"
+y continuar con la instalación o uso del Software, aceptas quedar vinculado por
+los términos descritos a continuación. Si no estás de acuerdo, selecciona
+"No acepto el acuerdo" y cancela la instalación.
+
+--------------------------------------------------------------------------------
+1. LICENCIA DE USO
+--------------------------------------------------------------------------------
+Lunysse ("el Autor") te concede una licencia personal, gratuita, no exclusiva,
+intransferible y revocable para instalar y utilizar MediaDownloader Ultra en
+equipos con Microsoft Windows únicamente para fines personales y lícitos.
+
+No está permitido:
+  a) Modificar, reempaquetar o redistribuir el Software junto con malware,
+     adware o software engañoso, ni presentarlo como una distribución oficial
+     alterada.
+  b) Utilizar el Software para actividades ilegales o que vulneren derechos
+     de terceros.
+
+--------------------------------------------------------------------------------
+2. PROPIEDAD INTELECTUAL Y USO RESPONSABLE
+--------------------------------------------------------------------------------
+MediaDownloader Ultra es una herramienta técnica local para gestionar,
+descargar y convertir archivos multimedia.
+
+El usuario es el ÚNICO responsable del uso que haga del Software y del
+contenido que descargue, almacene o convierta. En particular, el usuario se
+compromete a:
+  - Respetar las leyes de derechos de autor y propiedad intelectual vigentes
+    en su país.
+  - Descargar o convertir únicamente contenido de su propia autoría, de
+    dominio público, bajo licencias permisivas (como Creative Commons) o para
+    el cual cuente con autorización expresa del titular de los derechos.
+  - Respetar los Términos de Servicio de las plataformas externas consultadas.
+
+El Software NO está diseñado para eludir protecciones DRM ni para facilitar
+la redistribución no autorizada o explotación comercial de obras protegidas.
+
+--------------------------------------------------------------------------------
+3. PRIVACIDAD, ALMACENAMIENTO LOCAL Y SESIONES
+--------------------------------------------------------------------------------
+MediaDownloader Ultra opera de forma 100% local en tu equipo:
+  - No recopila telemetría, estadísticas de uso ni datos personales hacia
+    servidores del Autor.
+  - La configuración, el historial de descargas y, si decides configurarla
+    voluntariamente, la cookie de sesión de Instagram se guardan únicamente
+    en tu perfil local de Windows (%LOCALAPPDATA%\MediaDownloaderUltra\) o en
+    la carpeta portable del programa.
+  - Eres responsable de mantener seguro tu equipo y de cerrar sesión cuando
+    no desees conservar tus credenciales locales.
+
+--------------------------------------------------------------------------------
+4. SEGURIDAD Y CONTENIDO DE TERCEROS
+--------------------------------------------------------------------------------
+El Software incorpora medidas locales de seguridad (lista blanca de formatos
+multimedia, verificación de firmas binarias contra ejecutables maliciosos,
+validación HTTPS y bloqueo de direcciones locales/SSRF).
+
+Sin embargo, el contenido descargado proviene de servidores externos ajenos al
+Autor. Ningún filtro sustituye el criterio del usuario ni un software
+antivirus actualizado. Al utilizar enlaces externos —especialmente en la
+pestaña Web Universal— asumes la responsabilidad de verificar la confiabilidad
+del sitio de origen.
+
+--------------------------------------------------------------------------------
+5. INDEPENDENCIA Y COMPONENTES DE CÓDIGO ABIERTO
+--------------------------------------------------------------------------------
+MediaDownloader Ultra y Lunysse son independientes y NO están afiliados,
+asociados, patrocinados ni respaldados por YouTube/Google, TikTok/ByteDance,
+Spotify, X (Twitter), Meta (Facebook/Instagram) ni por ninguna otra plataforma
+mencionada en la interfaz. Todas las marcas comerciales pertenecen a sus
+respectivos propietarios.
+
+Este instalador incluye y/o utiliza componentes de terceros bajo sus propias
+licencias oficiales:
+  - FFmpeg / FFprobe: GNU General Public License (GPL v3) — https://ffmpeg.org
+  - yt-dlp: Unlicense (Dominio Público) — https://github.com/yt-dlp/yt-dlp
+  - Rust, Tauri v2, React y WebView2: licencias MIT / Apache-2.0 / Microsoft
+
+--------------------------------------------------------------------------------
+6. EXENCIÓN DE GARANTÍAS Y LIMITACIÓN DE RESPONSABILIDAD
+--------------------------------------------------------------------------------
+EL SOFTWARE SE PROPORCIONA "TAL CUAL" ("AS IS") Y "SEGÚN DISPONIBILIDAD", SIN
+GARANTÍAS DE NINGÚN TIPO, YA SEAN EXPRESAS O IMPLÍCITAS.
+
+Debido a que las plataformas externas pueden modificar su funcionamiento,
+políticas o interfaces en cualquier momento, el Autor no garantiza la
+disponibilidad ininterrumpida ni la compatibilidad permanente con servicios
+de terceros.
+
+En la máxima medida permitida por la legislación aplicable, el Autor no será
+responsable por daños directos, indirectos, incidentales o consecuentes,
+pérdida de datos, restricciones o suspensiones de cuentas en servicios de
+terceros derivadas del uso o imposibilidad de uso del Software.
+
+--------------------------------------------------------------------------------
+7. DESINSTALACIÓN Y MODIFICACIONES
+--------------------------------------------------------------------------------
+Puedes desinstalar MediaDownloader Ultra en cualquier momento desde
+"Configuración > Aplicaciones" o el Panel de Control de Windows. La
+desinstalación elimina los binarios del programa sin borrar los archivos
+multimedia que hayas guardado en tu carpeta de Descargas.
+
+El Autor se reserva el derecho de actualizar estos Términos y Condiciones en
+futuras versiones del Software.
+
+--------------------------------------------------------------------------------
+Última actualización: Diciembre 2026 — MediaDownloader Ultra 4.4.0 (Lunysse)
+================================================================================

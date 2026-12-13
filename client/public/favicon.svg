@@ -1,0 +1,149 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <!-- Clip squircle -->
+    <clipPath id="squircle_clip">
+      <rect x="24" y="24" width="464" height="464" rx="116" />
+    </clipPath>
+
+    <!-- Fondo obsidiana-zafiro profundo -->
+    <linearGradient id="bg_obsidian" x1="24" y1="24" x2="488" y2="488" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B1328" />
+      <stop offset="50%" stop-color="#070B17" />
+      <stop offset="100%" stop-color="#0F0B22" />
+    </linearGradient>
+
+    <!-- Orbe aurora cian superior izquierda -->
+    <radialGradient id="orb_cyan" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(112 96) rotate(42) scale(310 270)">
+      <stop offset="0%" stop-color="#22D3EE" stop-opacity="0.72" />
+      <stop offset="48%" stop-color="#0EA5E9" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#0EA5E9" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Orbe aurora violeta-magenta inferior derecha -->
+    <radialGradient id="orb_magenta" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(414 416) rotate(-135) scale(330 290)">
+      <stop offset="0%" stop-color="#FF2E63" stop-opacity="0.68" />
+      <stop offset="45%" stop-color="#A855F7" stop-opacity="0.34" />
+      <stop offset="100%" stop-color="#A855F7" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Luz central sutil -->
+    <radialGradient id="orb_core" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(256 270) scale(185)">
+      <stop offset="0%" stop-color="#6366F1" stop-opacity="0.32" />
+      <stop offset="65%" stop-color="#06B6D4" stop-opacity="0.08" />
+      <stop offset="100%" stop-color="#06B6D4" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Domo especular Liquid Glass superior -->
+    <linearGradient id="glass_dome" x1="256" y1="24" x2="256" y2="242" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.28" />
+      <stop offset="55%" stop-color="#E0F2FE" stop-opacity="0.07" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </linearGradient>
+
+    <!-- Borde prismático de vidrio -->
+    <linearGradient id="rim_prism" x1="36" y1="36" x2="476" y2="476" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#E0F2FE" stop-opacity="0.92" />
+      <stop offset="28%" stop-color="#38BDF8" stop-opacity="0.55" />
+      <stop offset="62%" stop-color="#C084FC" stop-opacity="0.55" />
+      <stop offset="100%" stop-color="#FB7185" stop-opacity="0.88" />
+    </linearGradient>
+
+    <!-- Gradiente de la flecha de cristal -->
+    <linearGradient id="arrow_crystal" x1="175" y1="108" x2="345" y2="338" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="58%" stop-color="#ECFEFF" />
+      <stop offset="100%" stop-color="#BAE6FD" />
+    </linearGradient>
+
+    <!-- Gradiente del núcleo neón de la base -->
+    <linearGradient id="dock_neon" x1="116" y1="372" x2="396" y2="372" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#22D3EE" />
+      <stop offset="50%" stop-color="#C084FC" />
+      <stop offset="100%" stop-color="#FF2E63" />
+    </linearGradient>
+
+    <!-- Brillo suave para elementos neón -->
+    <filter id="glow_arrow" x="80" y="70" width="352" height="330" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="10" stdDeviation="16" flood-color="#22D3EE" flood-opacity="0.42" />
+    </filter>
+
+    <filter id="glow_dock" x="70" y="315" width="372" height="130" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="4" stdDeviation="14" flood-color="#EC4899" flood-opacity="0.65" />
+    </filter>
+
+    <filter id="glow_star" x="330" y="72" width="104" height="104" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="0" stdDeviation="6" flood-color="#E0F2FE" flood-opacity="0.9" />
+    </filter>
+  </defs>
+
+  <!-- Cuerpo principal Squircle Liquid Glass -->
+  <g clip-path="url(#squircle_clip)">
+    <rect x="24" y="24" width="464" height="464" fill="url(#bg_obsidian)" />
+    <rect x="24" y="24" width="464" height="464" fill="url(#orb_cyan)" />
+    <rect x="24" y="24" width="464" height="464" fill="url(#orb_magenta)" />
+    <rect x="24" y="24" width="464" height="464" fill="url(#orb_core)" />
+
+    <!-- Anillo de refracción interior -->
+    <circle cx="256" cy="256" r="168" stroke="#FFFFFF" stroke-opacity="0.09" stroke-width="2.5" />
+    <circle cx="256" cy="256" r="165" stroke="url(#rim_prism)" stroke-opacity="0.18" stroke-width="1.5" />
+
+    <!-- Reflejo especular curvo superior Liquid Glass -->
+    <path d="M 24 24 H 488 V 164 C 396 226 116 226 24 164 Z" fill="url(#glass_dome)" />
+  </g>
+
+  <!-- Doble borde prismático de cristal -->
+  <rect x="28" y="28" width="456" height="456" rx="112" stroke="url(#rim_prism)" stroke-width="7" />
+  <rect x="37" y="37" width="438" height="438" rx="103" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="2" />
+
+  <!-- Estrella destello Lunysse Ultra -->
+  <g filter="url(#glow_star)">
+    <path
+      d="M 382 100 C 384.8 117.5 390.5 123.2 408 126 C 390.5 128.8 384.8 134.5 382 152 C 379.2 134.5 373.5 128.8 356 126 C 373.5 123.2 379.2 117.5 382 100 Z"
+      fill="#F0F9FF"
+    />
+  </g>
+
+  <!-- Prisma de descarga en cristal luminoso -->
+  <g filter="url(#glow_arrow)">
+    <!-- Cuerpo esculpido de la flecha -->
+    <path
+      d="M 256 118 V 296"
+      stroke="url(#arrow_crystal)"
+      stroke-width="44"
+      stroke-linecap="round"
+    />
+    <path
+      d="M 164 218 L 256 310 L 348 218"
+      stroke="url(#arrow_crystal)"
+      stroke-width="44"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+    <!-- Brillo interior vítreo del eje -->
+    <path
+      d="M 248 122 V 270"
+      stroke="#FFFFFF"
+      stroke-opacity="0.85"
+      stroke-width="10"
+      stroke-linecap="round"
+    />
+  </g>
+
+  <!-- Base curva de energía Liquid Neon -->
+  <g filter="url(#glow_dock)">
+    <path
+      d="M 126 364 Q 256 404 386 364"
+      stroke="url(#dock_neon)"
+      stroke-width="30"
+      stroke-linecap="round"
+    />
+    <!-- Filo de luz especular sobre la base neón -->
+    <path
+      d="M 142 361 Q 256 396 370 361"
+      stroke="#FFFFFF"
+      stroke-opacity="0.58"
+      stroke-width="6"
+      stroke-linecap="round"
+    />
+  </g>
+</svg>

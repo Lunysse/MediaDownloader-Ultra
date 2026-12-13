@@ -1,0 +1,9 @@
+pub mod facebook;
+pub mod generic;
+pub mod gif;
+pub mod instagram;
+pub mod spotify;
+pub mod tiktok;
+pub mod twitter;
+pub mod updater;
+pub mod ytdlp;

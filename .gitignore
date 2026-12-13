@@ -1,0 +1,34 @@
+# Dependencias
+node_modules/
+client/node_modules/
+
+# Artefactos compilados (Rust/Tauri, Frontend y Portable)
+src-tauri/target/
+dist-installer/
+installer/deps/
+MediaDownloaderUltra-Portable/
+/public/
+*.tsbuildinfo
+
+# Archivos multimedia descargados y temporales
+downloads/*
+!downloads/.gitkeep
+.temp/
+temp/
+.temp_cdp_profile*/
+*.log
+.DS_Store
+
+# Binarios locales de Windows
+bin/
+*.exe
+*.dll
+
+# Scripts de diagnóstico y laboratorio
+scratch/
+diag_*.js
+
+# Datos privados, sesiones y secretos
+data/
+*.env
+.env

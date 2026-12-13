@@ -1,0 +1,184 @@
+import { useState, type FormEvent } from 'react';
+import { motion } from 'framer-motion';
+import { FileVideo, Sparkles, Upload } from 'lucide-react';
+import { buttonTap, staggerContainerVariants } from '../../design/motionTokens';
+import { api, formatApiError } from '../../services/api';
+import type { AppConfig } from '../../types/media';
+import { PlatformFolderBar } from '../PlatformFolderBar';
+import { BentoCard } from '../motion/BentoCard';
+import { launchDownloadDroplet } from '../motion/DownloadDropletOverlay';
+
+interface Props {
+  config: AppConfig;
+  onConfigUpdated: (cfg: AppConfig) => void;
+  onNotify: (msg: string, type?: 'info' | 'success' | 'error') => void;
+}
+
+export function GifConverterTab({ config, onConfigUpdated, onNotify }: Props) {
+  const [file, setFile] = useState<File | null>(null);
+  const [videoUrl, setVideoUrl] = useState('');
+  const [quality, setQuality] = useState<'high' | 'medium' | 'light'>('medium');
+  const [startTime, setStartTime] = useState('00:00:00');
+  const [duration, setDuration] = useState(10);
+  const [submitting, setSubmitting] = useState(false);
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!file && !videoUrl.trim()) {
+      onNotify('Sube un archivo de video o ingresa una URL.', 'error');
+      return;
+    }
+
+    const formData = new FormData();
+    if (file) formData.append('videoFile', file);
+    if (videoUrl.trim()) formData.append('videoUrl', videoUrl.trim());
+    formData.append('quality', quality);
+    formData.append('startTime', startTime);
+    formData.append('duration', String(duration));
+
+    setSubmitting(true);
+    const submitBtn = e.currentTarget.querySelector<HTMLElement>('button[type="submit"]');
+    launchDownloadDroplet(submitBtn, 'gif');
+    try {
+      await api.convertVideoToGif(formData);
+      onNotify('Conversión a GIF iniciada con paleta Lanczos.', 'success');
+      setFile(null);
+    } catch (err) {
+      onNotify(formatApiError(err, 'Error convirtiendo a GIF'), 'error');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <motion.form
+      onSubmit={handleSubmit}
+      variants={staggerContainerVariants}
+      initial="hidden"
+      animate="visible"
+      className="grid grid-cols-12 gap-4"
+    >
+      <BentoCard tone="light" className="col-span-12 lg:col-span-7 space-y-4">
+        <label className="block border-2 border-dashed border-white/15 hover:border-amber-400/60 rounded-2xl p-7 text-center cursor-pointer transition bg-black/30">
+          <input
+            type="file"
+            accept="video/*"
+            className="hidden"
+            onChange={(e) => setFile(e.target.files?.[0] || null)}
+          />
+          {file ? (
+            <div className="flex flex-col items-center gap-2 text-amber-300">
+              <span
+                className="w-12 h-12 rounded-full border flex items-center justify-center"
+                style={{
+                  backgroundColor: 'var(--brand-soft)',
+                  borderColor: 'var(--brand-border)',
+                  color: 'var(--brand)'
+                }}
+              >
+                <FileVideo className="w-6 h-6" />
+              </span>
+              <span className="text-sm font-semibold text-white">{file.name}</span>
+              <span className="text-xs font-mono text-slate-400">
+                {(file.size / (1024 * 1024)).toFixed(2)} MB
+              </span>
+            </div>
+          ) : (
+            <div className="flex flex-col items-center gap-2 text-slate-400">
+              <span
+                className="w-12 h-12 rounded-full border flex items-center justify-center"
+                style={{
+                  backgroundColor: 'var(--brand-soft)',
+                  borderColor: 'var(--brand-border)',
+                  color: 'var(--brand)'
+                }}
+              >
+                <Upload className="w-5 h-5" />
+              </span>
+              <span className="text-sm font-semibold text-white">
+                Selecciona un video local (máx. 250 MB)
+              </span>
+              <span className="text-xs">MP4, MOV, WebM, MKV</span>
+            </div>
+          )}
+        </label>
+
+        <div className="space-y-1.5">
+          <label className="text-xs font-semibold text-slate-400">O pega una URL directa de video:</label>
+          <input
+            type="text"
+            value={videoUrl}
+            onChange={(e) => setVideoUrl(e.target.value)}
+            placeholder="https://..."
+            className="w-full rounded-full brand-input px-4 py-3 text-sm placeholder-slate-500 focus:outline-none"
+          />
+        </div>
+      </BentoCard>
+
+      <BentoCard tone="beige" className="col-span-12 lg:col-span-5 flex flex-col justify-between gap-4">
+        <div className="space-y-3">
+          <p className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+            Ajustes FFmpeg Lanczos
+          </p>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className="space-y-1">
+              <label className="text-[11px] text-slate-400">Inicio (HH:MM:SS)</label>
+              <input
+                type="text"
+                value={startTime}
+                onChange={(e) => setStartTime(e.target.value)}
+                className="w-full rounded-2xl brand-input px-3 py-2 text-xs font-mono"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-[11px] text-slate-400">Duración (1–60 s)</label>
+              <input
+                type="number"
+                min={1}
+                max={60}
+                value={duration}
+                onChange={(e) => setDuration(Number(e.target.value))}
+                className="w-full rounded-2xl brand-input px-3 py-2 text-xs font-mono"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-[11px] text-slate-400">Calidad / Peso</label>
+            <select
+              value={quality}
+              onChange={(e) => setQuality(e.target.value as 'high' | 'medium' | 'light')}
+              className="w-full rounded-2xl brand-input px-3 py-2.5 text-xs font-medium"
+            >
+              <option value="high">Alta (600px @ 20fps)</option>
+              <option value="medium">Equilibrada (480px @ 15fps)</option>
+              <option value="light">Ligera (320px @ 12fps)</option>
+            </select>
+          </div>
+        </div>
+
+        <motion.button
+          type="submit"
+          whileHover={{ scale: 1.015 }}
+          whileTap={buttonTap}
+          disabled={submitting}
+          className="w-full py-3.5 rounded-full brand-btn disabled:opacity-50 font-semibold text-sm flex items-center justify-center gap-2 transition cursor-pointer"
+        >
+          <Sparkles className="w-4 h-4" />
+          <span>{submitting ? 'Procesando...' : 'Generar GIF Animado'}</span>
+        </motion.button>
+      </BentoCard>
+
+      <BentoCard tone="light" padding="md" className="col-span-12">
+        <PlatformFolderBar
+          platform="gif"
+          label="Video a GIF"
+          config={config}
+          onConfigUpdated={onConfigUpdated}
+          onNotify={onNotify}
+        />
+      </BentoCard>
+    </motion.form>
+  );
+}

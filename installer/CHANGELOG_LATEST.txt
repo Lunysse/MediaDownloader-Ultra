@@ -1,0 +1,6 @@
+Rediseño completo del ícono oficial (Liquid Glass + Neón Obsidiana multi-resolución 16–256 px en .exe, instalador, barra superior y splash)
+Barra superior sin bordes fusionada al fondo + controles Liquid Glass WebGL2 (Minimizar, Maximizar/Restaurar y Cerrar) con reflejos neón e inicio maximizado por defecto
+Animación de gota de agua líquida con estela y ondas concéntricas hacia Actividad en Vivo (apertura y cierre sincronizados sin retrasar descargas)
+Descargas atómicas en carpeta temporal aislada (cero residuos .ytdl/.part al cancelar), streaming nativo rápido con progreso en vivo (%, MB/s, ETA) en los 8 menús y HLS paralelo ×8
+X (Twitter) v5.5.3: sesión local opcional (auth_token y ct0) con minitutorial y clave oculta con ojo para contenido delicado (+18) y cuentas protegidas, respaldo vxtwitter y avisos claros en español
+Nuevo indicador de análisis Liquid Glass WebGL2 en cuadro único completo, calidades reales hasta 8K Ultra HD (4320p) sin duplicados y botón único unificado de descarga
