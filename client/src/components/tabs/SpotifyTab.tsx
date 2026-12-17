@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { CheckSquare, Download, Pause, Play, Square } from 'lucide-react';
+import { CheckSquare, Download, ImageDown, Pause, Play, Square } from 'lucide-react';
 import { GlassButton, GlassTabs } from '@/components/liquid-glass';
 import { buttonTap, staggerContainerVariants } from '../../design/motionTokens';
 import { api, formatApiError } from '../../services/api';
@@ -102,6 +102,21 @@ export function SpotifyTab({
     }
   };
 
+  const handleSaveCover = async () => {
+    if (!info?.cover) return;
+    try {
+      await api.saveRemoteImage(
+        info.cover,
+        `${info.artist} - ${info.title} - Portada`,
+        'spotify',
+        info.cover
+      );
+      onNotify('Portada en máxima resolución guardada en tu carpeta de Spotify.', 'spotify');
+    } catch (err) {
+      onNotify(formatApiError(err, 'No se pudo descargar la portada'), 'error');
+    }
+  };
+
   return (
     <motion.div
       variants={staggerContainerVariants}
@@ -192,21 +207,36 @@ export function SpotifyTab({
               </button>
             </div>
 
-            <GlassButton
-              material="tinted"
-              size="lg"
-              onClick={(e) => {
-                if (selected.size > 0) {
-                  launchDownloadDroplet(e.currentTarget, 'spotify');
-                }
-                return handleDownload();
-              }}
-              icon={<Download />}
-              iconPosition="start"
-              className="w-full bg-[#1ED760] text-[#04120B] font-semibold"
-            >
-              Descargar {selected.size} {selected.size === 1 ? 'pista' : 'pistas'} ({audioFormat.toUpperCase()})
-            </GlassButton>
+            <div className="flex flex-col gap-2.5">
+              <GlassButton
+                material="tinted"
+                size="lg"
+                onClick={(e) => {
+                  if (selected.size > 0) {
+                    launchDownloadDroplet(e.currentTarget, 'spotify');
+                  }
+                  return handleDownload();
+                }}
+                icon={<Download />}
+                iconPosition="start"
+                className="w-full bg-[#1ED760] text-[#04120B] font-semibold"
+              >
+                Descargar {selected.size} {selected.size === 1 ? 'pista' : 'pistas'} ({audioFormat.toUpperCase()})
+              </GlassButton>
+
+              {info.cover && (
+                <GlassButton
+                  material="tinted"
+                  size="md"
+                  onClick={handleSaveCover}
+                  icon={<ImageDown />}
+                  iconPosition="start"
+                  className="w-full bg-slate-800 text-slate-100 font-semibold"
+                >
+                  Descargar portada HD (Máx. resolución)
+                </GlassButton>
+              )}
+            </div>
           </BentoCard>
 
           <BentoCard tone="light" className="col-span-12 space-y-2">

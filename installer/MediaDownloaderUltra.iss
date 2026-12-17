@@ -3,7 +3,7 @@
 
 #define MyAppName "MediaDownloader Ultra"
 #ifndef MyAppVersion
-  #define MyAppVersion "5.5.3"
+  #define MyAppVersion "5.6.0"
 #endif
 #define MyAppPublisher "Lunysse"
 #define MyAppExeName "MediaDownloaderUltra.exe"

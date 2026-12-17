@@ -6,6 +6,7 @@ import {
   Copy,
   Download,
   Film,
+  ImageDown,
   KeyRound,
   Link2,
   Loader2,
@@ -171,6 +172,21 @@ export function TwitterTab({
       onNotify('Descarga de X iniciada.', 'success');
     } catch (err) {
       onNotify(formatApiError(err, 'Error descargando X'), 'error');
+    }
+  };
+
+  const handleSaveThumbnail = async () => {
+    if (!info?.thumbnail) return;
+    try {
+      await api.saveRemoteImage(
+        info.thumbnail,
+        `${info.title} - Miniatura`,
+        'twitter',
+        info.thumbnail
+      );
+      onNotify('Miniatura HD guardada en tu carpeta de X (Twitter).', 'success');
+    } catch (err) {
+      onNotify(formatApiError(err, 'No se pudo guardar la miniatura'), 'error');
     }
   };
 
@@ -506,19 +522,34 @@ export function TwitterTab({
               )}
             </div>
 
-            <GlassButton
-              material="tinted"
-              size="lg"
-              onClick={(e) => {
-                launchDownloadDroplet(e.currentTarget, 'twitter');
-                return handleDownload();
-              }}
-              icon={<Download />}
-              iconPosition="start"
-              className="w-full bg-[#F4F7FB] text-[#05070B] font-semibold"
-            >
-              Descargar {mode === 'gif' ? 'GIF Animado' : mode === 'audio' ? audioFormat.toUpperCase() : 'Video MP4'}
-            </GlassButton>
+            <div className="flex flex-col gap-2.5 pt-2">
+              <GlassButton
+                material="tinted"
+                size="lg"
+                onClick={(e) => {
+                  launchDownloadDroplet(e.currentTarget, 'twitter');
+                  return handleDownload();
+                }}
+                icon={<Download />}
+                iconPosition="start"
+                className="w-full bg-[#F4F7FB] text-[#05070B] font-semibold"
+              >
+                Descargar {mode === 'gif' ? 'GIF Animado' : mode === 'audio' ? audioFormat.toUpperCase() : 'Video MP4'}
+              </GlassButton>
+
+              {info.thumbnail && (
+                <GlassButton
+                  material="tinted"
+                  size="md"
+                  onClick={handleSaveThumbnail}
+                  icon={<ImageDown />}
+                  iconPosition="start"
+                  className="w-full bg-slate-800 text-slate-100 font-semibold"
+                >
+                  Guardar miniatura HD
+                </GlassButton>
+              )}
+            </div>
           </BentoCard>
         </>
       )}

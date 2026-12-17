@@ -5,7 +5,7 @@ import type { AppConfig, DownloadJob, HistoryItem } from '../types/media';
 
 export function useDownloadSocket() {
   const [connected, setConnected] = useState(false);
-  const [appVersion, setAppVersion] = useState('5.5.3');
+  const [appVersion, setAppVersion] = useState('5.6.0');
   const [isPortable, setIsPortable] = useState(false);
   const [githubIssuesUrl, setGithubIssuesUrl] = useState<string | null>(null);
   const [jobs, setJobs] = useState<DownloadJob[]>([]);

@@ -22,6 +22,38 @@ use crate::utils::{format_duration, sanitize_filename};
 
 const MAX_SPOTIFY_COVER_BYTES: usize = 15 * 1024 * 1024;
 
+fn extract_best_spotify_cover(entity: &Value) -> String {
+    let mut best_url = String::new();
+    let mut best_w = 0u64;
+
+    for pointer in ["/visualIdentity/image", "/coverArt/sources"] {
+        if let Some(arr) = entity.pointer(pointer).and_then(|v| v.as_array()) {
+            for item in arr {
+                let Some(u) = item.get("url").and_then(|v| v.as_str()).filter(|s| !s.is_empty()) else {
+                    continue;
+                };
+                let w = item
+                    .get("maxWidth")
+                    .or_else(|| item.get("width"))
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(1);
+                if w >= best_w || best_url.is_empty() {
+                    best_w = w;
+                    best_url = u.to_string();
+                }
+            }
+        }
+    }
+
+    if best_url.contains("ab67616d00001e02") {
+        best_url.replace("ab67616d00001e02", "ab67616d0000b273")
+    } else if best_url.contains("ab67616d00004851") {
+        best_url.replace("ab67616d00004851", "ab67616d0000b273")
+    } else {
+        best_url
+    }
+}
+
 pub async fn get_spotify_details(client: &Client, raw_url: &str) -> Result<Value, String> {
     let parsed = url::Url::parse(raw_url).map_err(|_| "URL de Spotify inválida".to_string())?;
     let segments: Vec<&str> = parsed
@@ -70,12 +102,7 @@ pub async fn get_spotify_details(client: &Client, raw_url: &str) -> Result<Value
                     .unwrap_or("Spotify")
                     .to_string();
 
-                let cover = entity
-                    .pointer("/visualIdentity/image/0/url")
-                    .or_else(|| entity.pointer("/coverArt/sources/0/url"))
-                    .and_then(|v| v.as_str())
-                    .unwrap_or("")
-                    .to_string();
+                let cover = extract_best_spotify_cover(entity);
 
                 let year = entity
                     .pointer("/releaseDate/isoString")

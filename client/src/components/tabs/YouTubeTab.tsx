@@ -73,7 +73,12 @@ export function YouTubeTab({
     const thumb = info.maxThumbnail || info.thumbnail;
     if (!thumb) return;
     try {
-      await api.saveRemoteImage(thumb, `${info.title} - Miniatura`, 'youtube');
+      await api.saveRemoteImage(
+        thumb,
+        `${info.title} - Miniatura`,
+        'youtube',
+        info.thumbnail || undefined
+      );
       onNotify('Miniatura HD guardada en tu carpeta de YouTube.', 'success');
     } catch (err) {
       onNotify(formatApiError(err, 'No se pudo guardar la miniatura'), 'error');

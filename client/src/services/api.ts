@@ -239,11 +239,21 @@ export const api = {
     return invoke<{ success: boolean; message?: string }>('open_file', { filePath });
   },
 
-  saveRemoteImage(url: string, fileName: string, platform?: PlatformKey) {
+  startFileDrag(filePath: string) {
+    return invoke<{ success: boolean; dropped: boolean }>('start_file_drag', { filePath });
+  },
+
+  saveRemoteImage(
+    url: string,
+    fileName: string,
+    platform?: PlatformKey,
+    fallbackUrl?: string
+  ) {
     return invoke<{ success: boolean; filePath: string }>('save_remote_image', {
       url,
       fileName,
-      platform: platform ?? null
+      platform: platform ?? null,
+      fallbackUrl: fallbackUrl ?? null
     });
   },
 

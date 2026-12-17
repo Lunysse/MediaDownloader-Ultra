@@ -1,6 +1,7 @@
 pub mod commands;
 pub mod config;
 pub mod download_manager;
+pub mod drag;
 pub mod models;
 pub mod security;
 pub mod services;
@@ -219,6 +220,7 @@ pub fn run() {
             commands::pick_folder_cmd,
             commands::open_folder,
             commands::open_file,
+            commands::start_file_drag,
             commands::save_remote_image,
             commands::x_auth_status,
             commands::x_auth_cookie,

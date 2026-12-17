@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Download, Film, Globe, Music } from 'lucide-react';
+import { Download, Film, Globe, ImageDown, Music } from 'lucide-react';
 import { GlassButton, GlassTabs } from '@/components/liquid-glass';
 import { buttonTap, staggerContainerVariants } from '../../design/motionTokens';
 import { api, formatApiError } from '../../services/api';
@@ -57,6 +57,16 @@ export function GenericWebTab({ config, onConfigUpdated, onNotify }: Props) {
       onNotify('Descarga web universal iniciada.', 'success');
     } catch (err) {
       onNotify(formatApiError(err, 'Error descargando video web'), 'error');
+    }
+  };
+
+  const handleSaveThumbnail = async () => {
+    if (!info?.thumbnail) return;
+    try {
+      await api.saveRemoteImage(info.thumbnail, `${info.title} - Miniatura`, 'generic');
+      onNotify('Miniatura HD guardada en tu carpeta Web Universal.', 'success');
+    } catch (err) {
+      onNotify(formatApiError(err, 'No se pudo guardar la miniatura'), 'error');
     }
   };
 
@@ -169,19 +179,34 @@ export function GenericWebTab({ config, onConfigUpdated, onNotify }: Props) {
               )}
             </div>
 
-            <GlassButton
-              material="tinted"
-              size="lg"
-              onClick={(e) => {
-                launchDownloadDroplet(e.currentTarget, 'generic');
-                return handleDownload();
-              }}
-              icon={<Download />}
-              iconPosition="start"
-              className="w-full bg-[#06B6D4] text-[#041218] font-semibold"
-            >
-              Descargar {mode === 'video' ? 'Video MP4' : `Audio ${audioFormat.toUpperCase()}`}
-            </GlassButton>
+            <div className="flex flex-col gap-2.5 pt-2">
+              <GlassButton
+                material="tinted"
+                size="lg"
+                onClick={(e) => {
+                  launchDownloadDroplet(e.currentTarget, 'generic');
+                  return handleDownload();
+                }}
+                icon={<Download />}
+                iconPosition="start"
+                className="w-full bg-[#06B6D4] text-[#041218] font-semibold"
+              >
+                Descargar {mode === 'video' ? 'Video MP4' : `Audio ${audioFormat.toUpperCase()}`}
+              </GlassButton>
+
+              {info.thumbnail && (
+                <GlassButton
+                  material="tinted"
+                  size="md"
+                  onClick={handleSaveThumbnail}
+                  icon={<ImageDown />}
+                  iconPosition="start"
+                  className="w-full bg-slate-800 text-slate-100 font-semibold"
+                >
+                  Guardar miniatura HD
+                </GlassButton>
+              )}
+            </div>
           </BentoCard>
         </>
       )}

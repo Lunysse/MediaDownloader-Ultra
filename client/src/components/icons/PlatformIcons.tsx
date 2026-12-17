@@ -1,4 +1,4 @@
-import type { SVGProps } from 'react';
+import { useId, type SVGProps } from 'react';
 import { Globe, History, Sparkles } from 'lucide-react';
 import type { TabId } from '../../types/media';
 
@@ -124,104 +124,176 @@ export function RocketIcon({ className = 'w-[18px] h-[18px]', ...rest }: BrandIc
   );
 }
 
-/** Logo vectorial a color de Google Chrome */
+/** Logo oficial vectorial de Google Chrome */
 export function ChromeBrandIcon({ className = 'w-7 h-7', ...rest }: BrandIconProps) {
+  const uid = useId().replace(/:/g, '');
   return (
     <svg viewBox="0 0 48 48" aria-hidden="true" className={className} {...rest}>
-      <circle cx="24" cy="24" r="22" fill="#4CAF50" />
+      <defs>
+        <linearGradient id={`chrome-red-${uid}`} x1="6" y1="6" x2="42" y2="20" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#EA4335" />
+          <stop offset="100%" stopColor="#D93025" />
+        </linearGradient>
+        <linearGradient id={`chrome-green-${uid}`} x1="4" y1="14" x2="26" y2="46" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#34A853" />
+          <stop offset="100%" stopColor="#1E8E3E" />
+        </linearGradient>
+        <linearGradient id={`chrome-yellow-${uid}`} x1="24" y1="14" x2="44" y2="44" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FCC934" />
+          <stop offset="100%" stopColor="#FBBC04" />
+        </linearGradient>
+      </defs>
+      {/* Sector Verde (izquierda inferior) */}
       <path
-        fill="#F44336"
-        d="M24 2C14.7 2 6.8 7.8 3.6 16l8.9 15.4L24 14h20.4C40.9 6.9 33.1 2 24 2z"
+        fill={`url(#chrome-green-${uid})`}
+        d="M5.2 12.6A22 22 0 0 0 23.2 46l6.2-10.7L24 34a10 10 0 0 1-8.7-5L5.2 12.6z"
       />
+      {/* Sector Amarillo (derecha inferior) */}
       <path
-        fill="#FFC107"
-        d="M24 14l8.7 15.1L23.5 46c.2 0 .3 0 .5 0 12.2 0 22-9.8 22-22 0-3.6-.9-7-2.4-10H24z"
+        fill={`url(#chrome-yellow-${uid})`}
+        d="M24 14l8.7 5a10 10 0 0 1 0 10L23.2 46A22 22 0 0 0 44.3 15.4H24z"
       />
+      {/* Sector Rojo (superior) */}
+      <path
+        fill={`url(#chrome-red-${uid})`}
+        d="M24 2A22 22 0 0 0 5.2 12.6l8.6 14.9A10 10 0 0 1 24 14h20.3A22 22 0 0 0 24 2z"
+      />
+      {/* Anillo blanco y núcleo azul oficial */}
       <circle cx="24" cy="24" r="10.2" fill="#FFFFFF" />
-      <circle cx="24" cy="24" r="8" fill="#1E88E5" />
+      <circle cx="24" cy="24" r="8.2" fill="#1A73E8" />
     </svg>
   );
 }
 
-/** Logo vectorial a color de Microsoft Edge */
+/** Logo oficial vectorial de Microsoft Edge */
 export function EdgeBrandIcon({ className = 'w-7 h-7', ...rest }: BrandIconProps) {
+  const uid = useId().replace(/:/g, '');
   return (
-    <svg viewBox="0 0 48 48" aria-hidden="true" className={className} {...rest}>
+    <svg viewBox="0 0 256 256" aria-hidden="true" className={className} {...rest}>
       <defs>
-        <linearGradient id="edge-grad-1" x1="10%" y1="10%" x2="90%" y2="85%">
-          <stop offset="0%" stopColor="#35C1F1" />
-          <stop offset="55%" stopColor="#1D9BF0" />
-          <stop offset="100%" stopColor="#0C59A4" />
+        <linearGradient id={`edge-bottom-${uid}`} x1="63" y1="196" x2="218" y2="196" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#0C59A4" />
+          <stop offset="100%" stopColor="#114A8B" />
         </linearGradient>
-        <linearGradient id="edge-grad-2" x1="15%" y1="85%" x2="85%" y2="25%">
-          <stop offset="0%" stopColor="#42E89B" />
-          <stop offset="50%" stopColor="#26C6DA" />
-          <stop offset="100%" stopColor="#1976D2" />
+        <radialGradient id={`edge-shadow-${uid}`} cx="161" cy="186" r="96" gradientUnits="userSpaceOnUse">
+          <stop offset="0.72" stopColor="#000000" stopOpacity="0" />
+          <stop offset="0.95" stopColor="#000000" stopOpacity="0.45" />
+          <stop offset="1" stopColor="#000000" stopOpacity="0.6" />
+        </radialGradient>
+        <linearGradient id={`edge-mid-${uid}`} x1="156" y1="100" x2="48" y2="205" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#1B9DE2" />
+          <stop offset="52%" stopColor="#1588D8" />
+          <stop offset="100%" stopColor="#0078D4" />
+        </linearGradient>
+        <linearGradient id={`edge-top-${uid}`} x1="35" y1="54" x2="210" y2="162" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#35C1F1" />
+          <stop offset="45%" stopColor="#2FC9D4" />
+          <stop offset="100%" stopColor="#65E8A8" />
         </linearGradient>
       </defs>
+      {/* Curva inferior azul profundo */}
       <path
-        fill="url(#edge-grad-1)"
-        d="M42.8 31.1c-3.3 2.1-7.4 3.1-11.6 3.1-9.5 0-16.5-6.1-16.5-14.2 0-3.1 1.4-5.9 3.9-7.5-6.7.5-12.5 5.9-12.5 13.5 0 11 9.1 19 20.1 19 7.8 0 14.3-4.1 17.5-10.7.5-1.1.1-2.5-.9-3.2z"
+        fill={`url(#edge-bottom-${uid})`}
+        d="M235.7 195.4a93.7 93.7 0 0 1-10.6 4.7 101.6 101.6 0 0 1-35.9 6.4c-47.3 0-88.5-32.5-88.5-74.3a31.5 31.5 0 0 1 16.5-27.3c-42.8 1.8-53.8 46.4-53.8 72.5 0 73.9 68.1 81.4 82.8 81.4 7.9 0 19.8-2.3 27-4.5l1.3-.4a121.4 121.4 0 0 0 63.3-52.2 4 4 0 0 0-2.1-6.3z"
+        transform="translate(-4 -8) scale(1.02)"
       />
       <path
-        fill="url(#edge-grad-2)"
-        d="M24 3C12.4 3 3 12.4 3 24c0 6.8 3.2 12.8 8.2 16.7-2.6-3.3-3.9-7.5-3.4-12.1.8-7.4 7.3-13.2 14.9-13.2 5.4 0 9.6 3.2 9.6 7.4 0 2.5-1.5 4.4-4 5.1 4.1.6 9.8-.5 13.7-3.4 1.3-1 2.1-2.6 2-4.3C43.1 10.6 34.4 3 24 3z"
+        fill={`url(#edge-shadow-${uid})`}
+        d="M235.7 195.4a93.7 93.7 0 0 1-10.6 4.7 101.6 101.6 0 0 1-35.9 6.4c-47.3 0-88.5-32.5-88.5-74.3a31.5 31.5 0 0 1 16.5-27.3c-42.8 1.8-53.8 46.4-53.8 72.5 0 73.9 68.1 81.4 82.8 81.4 7.9 0 19.8-2.3 27-4.5l1.3-.4a121.4 121.4 0 0 0 63.3-52.2 4 4 0 0 0-2.1-6.3z"
+        transform="translate(-4 -8) scale(1.02)"
+      />
+      {/* Ola media azul */}
+      <path
+        fill={`url(#edge-mid-${uid})`}
+        d="M110.3 246.3A79.2 79.2 0 0 1 87.6 226a80.7 80.7 0 0 1 29.5-121.1c3.1-1.5 8.5-4.1 15.5-4a32.4 32.4 0 0 1 25.8 13.1 31.9 31.9 0 0 1 6.3 18.7c0-.2 24.5-79.6-80-79.6-43.9 0-80 41.7-80 78.2a130 130 0 0 0 12.1 56A128 128 0 0 0 164.6 254a75.6 75.6 0 0 1-54.3-7.7z"
+        transform="translate(0 -6)"
+      />
+      {/* Cresta superior verde-cian */}
+      <path
+        fill={`url(#edge-top-${uid})`}
+        d="M156.9 153.8c-.8 1.1-3.3 2.5-3.3 5.7 0 2.6 1.7 5.1 4.7 7.2 14.4 10 41.5 8.7 41.6 8.7a59.5 59.5 0 0 0 30.3-8.4A61.4 61.4 0 0 0 256 119.8c.3-22.4-8-37.3-11.3-43.9C223.4 34.4 177.8 10 128 10A128 128 0 0 0 0 136.2c.5-36.5 36.8-66.1 80-66.1 3.5 0 23.5.3 42 10.1 16.3 8.6 24.9 19 30.8 29.2 6.2 10.6 7.3 24.2 7.3 29.5s-2.1 12.9-3.2 14.9z"
+        transform="translate(0 -6)"
       />
     </svg>
   );
 }
 
-/** Logo vectorial a color de Brave */
+/** Logo oficial vectorial de Brave */
 export function BraveBrandIcon({ className = 'w-7 h-7', ...rest }: BrandIconProps) {
+  const uid = useId().replace(/:/g, '');
   return (
     <svg viewBox="0 0 48 48" aria-hidden="true" className={className} {...rest}>
       <defs>
-        <linearGradient id="brave-grad" x1="15%" y1="5%" x2="85%" y2="95%">
-          <stop offset="0%" stopColor="#FF7629" />
-          <stop offset="55%" stopColor="#FB542B" />
-          <stop offset="100%" stopColor="#E1251B" />
+        <linearGradient id={`brave-shield-${uid}`} x1="24" y1="3" x2="24" y2="45" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FF7A18" />
+          <stop offset="52%" stopColor="#FB542B" />
+          <stop offset="100%" stopColor="#DF2226" />
         </linearGradient>
       </defs>
+      {/* Escudo heráldico Brave */}
       <path
-        fill="url(#brave-grad)"
-        d="M24 3 36.2 7.5 41 13.2 38.6 28.4 31.8 40.3 24 45 16.2 40.3 9.4 28.4 7 13.2 11.8 7.5z"
+        fill={`url(#brave-shield-${uid})`}
+        d="M24 3L11.2 7.2 6.5 13.8l2.7 15.1L16.3 40 24 45l7.7-5 7.1-11.1 2.7-15.1-4.7-6.6L24 3z"
       />
+      {/* Melena lateral cálida sutil */}
+      <path
+        fill="#FF9F38"
+        d="M11.2 7.2L24 3l12.8 4.2-3.5 4.8L24 9.5 14.7 12z"
+        opacity="0.55"
+      />
+      {/* Rostro geométrico oficial del león blanco */}
       <path
         fill="#FFFFFF"
-        d="M24 10.5 31.5 14l2.8 6.4-4.2 3.1 1.9 5.5L24 35.5 16 29l1.9-5.5-4.2-3.1L16.5 14z"
+        d="M24 10.6l-8.4 3.7-2.6 5.5 3.6 3.2-1.8 5.2 4.1 5.1 5.1 2.9 5.1-2.9 4.1-5.1-1.8-5.2 3.6-3.2-2.6-5.5L24 10.6z"
       />
+      {/* Ceño / frente facetada */}
       <path
         fill="#FB542B"
-        d="M17.2 18.5 22 20.6 20.4 22.8zM30.8 18.5 26 20.6 27.6 22.8zM24 23.2 26.8 27.2 24 29.8 21.2 27.2z"
+        d="M16.1 17.7l7.9 3 7.9-3-3.1-1.9-4.8 1.5-4.8-1.5-3.1 1.9z"
+      />
+      {/* Ojos y puente nasal */}
+      <path
+        fill="#FF5000"
+        d="M16.6 20.6l5 1.8-2.3 2.4-2.7-4.2zm14.8 0l-5 1.8 2.3 2.4 2.7-4.2zM24 22.8l-3.1 4.1L24 30l3.1-3.1-3.1-4.1z"
+      />
+      {/* Mandíbula / barbilla blanca limpia */}
+      <path
+        fill="#F8FAFC"
+        d="M24 31.1l-3.4-2-1.7 1.9L24 35.6l5.1-4.6-1.7-1.9-3.4 2z"
       />
     </svg>
   );
 }
 
-/** Logo vectorial a color de Opera */
+/** Logo oficial vectorial de Opera */
 export function OperaBrandIcon({ className = 'w-7 h-7', ...rest }: BrandIconProps) {
+  const uid = useId().replace(/:/g, '');
   return (
     <svg viewBox="0 0 48 48" aria-hidden="true" className={className} {...rest}>
       <defs>
-        <linearGradient id="opera-grad-a" x1="50%" y1="0%" x2="50%" y2="100%">
-          <stop offset="0%" stopColor="#FF4F5A" />
-          <stop offset="60%" stopColor="#FF1B2D" />
-          <stop offset="100%" stopColor="#B80012" />
+        <linearGradient id={`opera-main-${uid}`} x1="24" y1="3" x2="24" y2="45" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FF1B2D" />
+          <stop offset="65%" stopColor="#F00018" />
+          <stop offset="100%" stopColor="#A70014" />
         </linearGradient>
-        <linearGradient id="opera-grad-b" x1="50%" y1="0%" x2="50%" y2="100%">
-          <stop offset="0%" stopColor="#9C000D" />
-          <stop offset="50%" stopColor="#D60015" />
-          <stop offset="100%" stopColor="#FF3D49" />
+        <linearGradient id={`opera-inner-${uid}`} x1="24" y1="8" x2="24" y2="40" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#9C000A" />
+          <stop offset="50%" stopColor="#D30016" />
+          <stop offset="100%" stopColor="#FF4D58" />
         </linearGradient>
       </defs>
+      {/* Anillo principal O con recorte elíptico exacto */}
       <path
-        fill="url(#opera-grad-a)"
-        d="M24 3C12.4 3 3 12.4 3 24s9.4 21 21 21 21-9.4 21-21S35.6 3 24 3zm0 33.4c-5.4 0-9.1-5.4-9.1-12.4S18.6 11.6 24 11.6s9.1 5.4 9.1 12.4-3.7 12.4-9.1 12.4z"
+        fillRule="evenodd"
+        clipRule="evenodd"
+        fill={`url(#opera-main-${uid})`}
+        d="M24 2C11.85 2 2 11.85 2 24s9.85 22 22 22 22-9.85 22-22S36.15 2 24 2zm0 8.5c-5.45 0-9.3 6.04-9.3 13.5S18.55 37.5 24 37.5s9.3-6.04 9.3-13.5S29.45 10.5 24 10.5z"
       />
+      {/* Sombra tridimensional interior derecha del anillo Opera */}
       <path
-        fill="url(#opera-grad-b)"
-        d="M24 8.2c5.9 0 11.1 3.7 13.7 9.4 1.3 2.8 2 6 1.7 9.4-.6 7.5-5.7 13.5-12.4 15.1 4.1-2.5 6.8-7.4 6.8-13.1 0-7.7-4.5-13.9-9.8-13.9-3.1 0-5.8 2-7.6 5.2 1.8-7.1 5-12.1 7.6-12.1z"
-        opacity="0.72"
+        fill={`url(#opera-inner-${uid})`}
+        d="M25.6 5.2c5.9 0 11.1 3.7 13.9 9.5 1.4 3 2.1 6.2 1.9 9.5-.5 7.9-5.8 14.3-12.7 16.4-2.1.6-4.2.9-6.2.8 4.9-2.2 8.1-7.9 8.1-14.9 0-7.7-4-13.8-9.3-14.9-1.5-.3-3 .1-4.3.7 2.5-4.3 5.5-7.1 8.6-7.1z"
+        opacity="0.88"
       />
     </svg>
   );

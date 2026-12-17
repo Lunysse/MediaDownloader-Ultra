@@ -10,6 +10,7 @@ use tauri::State;
 
 use crate::config::AppConfigState;
 use crate::download_manager::DownloadManager;
+use crate::drag::{canonical_drag_path, perform_os_file_drag};
 use crate::models::{
     normalize_audio_format, FacebookDownloadReq, GenericDownloadReq, InstagramDownloadReq,
     SpotifyDownloadReq, SuggestionItem, TikTokDownloadReq, TwitterDownloadReq, YouTubeDownloadReq,
@@ -1137,47 +1138,207 @@ pub fn open_file(state: State<'_, AppState>, file_path: String) -> Result<Value,
 }
 
 #[tauri::command]
+pub async fn start_file_drag(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    file_path: String,
+) -> Result<Value, String> {
+    let resolved = authorize_local_path(&state, &file_path)
+        .ok_or_else(|| "Acceso denegado: archivo fuera de descargas.".to_string())?;
+    if !resolved.is_file() {
+        return Err("El archivo no existe.".to_string());
+    }
+    let clean_path = canonical_drag_path(&resolved);
+    let (tx, rx) = tokio::sync::oneshot::channel::<Result<bool, String>>();
+
+    app.run_on_main_thread(move || {
+        let res = perform_os_file_drag(&clean_path);
+        let _ = tx.send(res);
+    })
+    .map_err(|e| format!("No se pudo iniciar arrastre nativo: {e}"))?;
+
+    let dropped = rx
+        .await
+        .map_err(|_| "El arrastre de archivo se interrumpió inesperadamente.".to_string())??;
+
+    Ok(json!({ "success": true, "dropped": dropped }))
+}
+
+fn expand_max_res_image_candidates(primary: &str, fallback: Option<&str>) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut push_unique = |cand: &str| {
+        if let Ok(clean) = validate_url(&cand.replace("&amp;", "&"), true) {
+            if !out.iter().any(|x| x == &clean) {
+                out.push(clean);
+            }
+        }
+    };
+
+    let clean_primary = primary.replace("&amp;", "&");
+    // Spotify CDN: ab67616d00001e02 (300px) / 00004851 (64px) -> intentar 000082c1 (ultra HD) -> 0000b273 (640px)
+    if clean_primary.contains("i.scdn.co/image/ab67616d") {
+        let prefix = if clean_primary.contains("ab67616d000082c1") {
+            Some("ab67616d000082c1")
+        } else if clean_primary.contains("ab67616d0000b273") {
+            Some("ab67616d0000b273")
+        } else if clean_primary.contains("ab67616d00001e02") {
+            Some("ab67616d00001e02")
+        } else if clean_primary.contains("ab67616d00004851") {
+            Some("ab67616d00004851")
+        } else {
+            None
+        };
+        if let Some(p) = prefix {
+            push_unique(&clean_primary.replace(p, "ab67616d000082c1"));
+            push_unique(&clean_primary.replace(p, "ab67616d0000b273"));
+        }
+    }
+
+    // X (Twitter) CDN: pbs.twimg.com -> pedir variante original sin compresión (?name=orig)
+    if let Ok(mut parsed) = url::Url::parse(&clean_primary) {
+        if parsed
+            .host_str()
+            .map(|h| h.eq_ignore_ascii_case("pbs.twimg.com"))
+            .unwrap_or(false)
+        {
+            let has_format = parsed.query_pairs().any(|(k, _)| k == "format");
+            let mut pairs: Vec<(String, String)> = parsed
+                .query_pairs()
+                .filter(|(k, _)| k != "name")
+                .map(|(k, v)| (k.into_owned(), v.into_owned()))
+                .collect();
+            pairs.push(("name".to_string(), "orig".to_string()));
+            parsed.query_pairs_mut().clear().extend_pairs(pairs);
+            push_unique(parsed.as_str());
+            if !has_format && clean_primary.contains(':') {
+                if let Some((base, _)) = clean_primary.rsplit_once(':') {
+                    if base.starts_with("https://") {
+                        push_unique(&format!("{base}:orig"));
+                    }
+                }
+            }
+        }
+    }
+
+    // YouTube CDN: si piden maxresdefault, añadir sddefault antes del fallback hqdefault
+    if (clean_primary.contains("i.ytimg.com/vi/") || clean_primary.contains("img.youtube.com/vi/"))
+        && clean_primary.ends_with("/maxresdefault.jpg")
+    {
+        push_unique(&clean_primary);
+        push_unique(&clean_primary.replace("/maxresdefault.jpg", "/sddefault.jpg"));
+    }
+
+    push_unique(&clean_primary);
+    if let Some(fb) = fallback {
+        if !fb.trim().is_empty() {
+            push_unique(fb);
+        }
+    }
+    out
+}
+
+fn detect_image_extension(content_type: &str, bytes: &[u8]) -> &'static str {
+    if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        return "png";
+    }
+    if bytes.len() >= 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+        return "webp";
+    }
+    if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") {
+        return "gif";
+    }
+    let low = content_type.to_lowercase();
+    if low.contains("png") {
+        "png"
+    } else if low.contains("webp") {
+        "webp"
+    } else {
+        "jpg"
+    }
+}
+
+#[tauri::command]
 pub async fn save_remote_image(
     state: State<'_, AppState>,
     url: String,
     file_name: String,
     platform: Option<String>,
+    fallback_url: Option<String>,
 ) -> Result<Value, String> {
-    let clean = validate_url(&url.replace("&amp;", "&"), true)?;
-    let resp = state
-        .http
-        .get(&clean)
-        .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
-        .send()
-        .await
-        .map_err(|e| format!("Error descargando imagen: {e}"))?;
-    if !resp.status().is_success() {
-        return Err("No se pudo descargar la imagen remota.".to_string());
+    let candidates = expand_max_res_image_candidates(&url, fallback_url.as_deref());
+    if candidates.is_empty() {
+        return Err("URL de imagen inválida o no permitida.".to_string());
     }
-    if let Some(len) = resp.content_length() {
-        if len as usize > MAX_IMAGE_DOWNLOAD_BYTES {
-            return Err("La imagen remota excede el tamaño máximo permitido (25 MB).".to_string());
+
+    let mut fetched: Option<(String, Vec<u8>)> = None;
+    let mut last_err = String::from("No se pudo descargar la imagen remota.");
+
+    for cand in candidates {
+        let resp = match state
+            .http
+            .get(&cand)
+            .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
+            .send()
+            .await
+        {
+            Ok(r) => r,
+            Err(e) => {
+                last_err = format!("Error descargando imagen: {e}");
+                continue;
+            }
+        };
+
+        if !resp.status().is_success() {
+            last_err = format!("No se pudo descargar la imagen remota (HTTP {}).", resp.status().as_u16());
+            continue;
+        }
+        if let Some(len) = resp.content_length() {
+            if len as usize > MAX_IMAGE_DOWNLOAD_BYTES {
+                last_err = "La imagen remota excede el tamaño máximo permitido (25 MB).".to_string();
+                continue;
+            }
+        }
+        let ct = resp
+            .headers()
+            .get("content-type")
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("")
+            .to_string();
+        match resp.bytes().await {
+            Ok(bytes) => {
+                if bytes.len() > MAX_IMAGE_DOWNLOAD_BYTES {
+                    last_err = "La imagen remota excede el tamaño máximo permitido (25 MB).".to_string();
+                    continue;
+                }
+                if verify_safe_media_bytes(&bytes, true).is_err() {
+                    continue;
+                }
+                fetched = Some((ct, bytes.to_vec()));
+                break;
+            }
+            Err(e) => {
+                last_err = e.to_string();
+            }
         }
     }
-    let bytes = resp.bytes().await.map_err(|e| e.to_string())?;
-    if bytes.len() > MAX_IMAGE_DOWNLOAD_BYTES {
-        return Err("La imagen remota excede el tamaño máximo permitido (25 MB).".to_string());
-    }
-    verify_safe_media_bytes(&bytes, true)?;
+
+    let (content_type, bytes) = fetched.ok_or(last_err)?;
+    let ext = detect_image_extension(&content_type, &bytes);
+
     let out_dir = match platform.as_deref() {
         Some(p) if !p.trim().is_empty() => state.config.get_platform_dir(p),
         _ => state.config.get_download_dir(),
     };
     let _ = fs::create_dir_all(&out_dir);
     let safe_name = sanitize_filename(&file_name, "Imagen_HD", 80);
-    let dest = out_dir.join(format!("{safe_name}_{}.jpg", Utc::now().timestamp_millis()));
+    let dest = out_dir.join(format!("{safe_name}_{}.{ext}", Utc::now().timestamp_millis()));
     fs::write(&dest, &bytes).map_err(|e| format!("Error guardando imagen: {e}"))?;
     state.dm.add_to_history(DownloadManager::build_history_item(
         safe_name,
         None,
         "image_hd",
-        Some("HD".into()),
-        Some("jpg".into()),
+        Some("Máx. HD".into()),
+        Some(ext.to_string()),
         dest.clone(),
         None,
     ));

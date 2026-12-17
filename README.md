@@ -2,7 +2,7 @@
 
 <img src="./client/public/favicon.svg" alt="MediaDownloader Ultra Logo" width="110" height="110" />
 
-# MediaDownloader Ultra `v5.5.3`
+# MediaDownloader Ultra `v5.6.0`
 
 ### Lunysse Edition — Descargador Multimedia Nativo para Windows
 
@@ -16,7 +16,7 @@ Aplicación de escritorio **100 % nativa, ultrarrápida y autocontenida** constr
 
 <br />
 
-**[⬇️ Descargar Instalador Oficial para Windows (v5.5.3)](https://github.com/Lunysse/MediaDownloader-Ultra/releases/latest)** &nbsp;·&nbsp; **[📋 Notas de la Versión](https://github.com/Lunysse/MediaDownloader-Ultra/releases/tag/v5.5.3)** &nbsp;·&nbsp; **[🔐 Seguridad y Privacidad](./SECURITY.md)** &nbsp;·&nbsp; **[🐛 Reportar un Problema](https://github.com/Lunysse/MediaDownloader-Ultra/issues/new)**
+**[⬇️ Descargar Instalador Oficial para Windows (v5.6.0)](https://github.com/Lunysse/MediaDownloader-Ultra/releases/latest)** &nbsp;·&nbsp; **[📋 Notas de la Versión](https://github.com/Lunysse/MediaDownloader-Ultra/releases/tag/v5.6.0)** &nbsp;·&nbsp; **[🔐 Seguridad y Privacidad](./SECURITY.md)** &nbsp;·&nbsp; **[🐛 Reportar un Problema](https://github.com/Lunysse/MediaDownloader-Ultra/issues/new)**
 
 </div>
 
@@ -79,7 +79,7 @@ Aplicación de escritorio **100 % nativa, ultrarrápida y autocontenida** constr
 ## Descarga e Instalación (Windows 10 / 11 x64)
 
 ### 1. Instalador Oficial Todo-en-Uno (Recomendado)
-1. Ve a la **[última versión en Releases](https://github.com/Lunysse/MediaDownloader-Ultra/releases/latest)** y descarga **`MediaDownloaderUltra_Setup_5.5.3.exe`**.
+1. Ve a la **[última versión en Releases](https://github.com/Lunysse/MediaDownloader-Ultra/releases/latest)** y descarga **`MediaDownloaderUltra_Setup_5.6.0.exe`**.
 2. Ejecuta el asistente (puedes instalarlo **solo para tu usuario** sin permisos de administrador o para todo el equipo).
 3. Si tu Windows 10 no cuenta con Microsoft Edge WebView2 Runtime, el instalador lo agrega automáticamente.
 4. Al finalizar, abre **MediaDownloader Ultra** y recibirás automáticamente avisos de futuras actualizaciones desde este repositorio.
@@ -90,7 +90,7 @@ Al ser un proyecto independiente sin certificado comercial EV de pago, Windows D
 Puedes comprobar que tu descarga es 100 % idéntica al archivo oficial comparando su huella **SHA-256** con `SHA256SUMS.txt` del Release:
 
 ```powershell
-Get-FileHash .\MediaDownloaderUltra_Setup_5.5.3.exe -Algorithm SHA256
+Get-FileHash .\MediaDownloaderUltra_Setup_5.6.0.exe -Algorithm SHA256
 ```
 
 ---

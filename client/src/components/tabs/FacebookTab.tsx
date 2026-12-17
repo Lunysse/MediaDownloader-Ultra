@@ -163,6 +163,16 @@ export function FacebookTab({
     }
   };
 
+  const handleSaveThumbnail = async () => {
+    if (!info?.thumbnail) return;
+    try {
+      await api.saveRemoteImage(info.thumbnail, `${info.title} - Miniatura`, 'facebook');
+      onNotify('Miniatura HD guardada en tu carpeta de Facebook.', 'success');
+    } catch (err) {
+      onNotify(formatApiError(err, 'No se pudo guardar la miniatura'), 'error');
+    }
+  };
+
   const isImagePrimary = info?.mediaType === 'image';
   const storiesList = info?.stories || [];
 
@@ -415,21 +425,36 @@ export function FacebookTab({
               )}
             </div>
 
-            <GlassButton
-              material="tinted"
-              size="lg"
-              onClick={(e) => {
-                launchDownloadDroplet(e.currentTarget, 'facebook');
-                return handleDownloadPrimary();
-              }}
-              icon={isImagePrimary ? <ImageDown /> : <Download />}
-              iconPosition="start"
-              className="w-full bg-[#1877F2] text-white font-semibold"
-            >
-              {isImagePrimary
-                ? 'Descargar Foto Original HD'
-                : `Descargar ${mode === 'audio' ? `Audio ${audioFormat.toUpperCase()}` : 'Video MP4'}`}
-            </GlassButton>
+            <div className="flex flex-col gap-2.5 pt-2">
+              <GlassButton
+                material="tinted"
+                size="lg"
+                onClick={(e) => {
+                  launchDownloadDroplet(e.currentTarget, 'facebook');
+                  return handleDownloadPrimary();
+                }}
+                icon={isImagePrimary ? <ImageDown /> : <Download />}
+                iconPosition="start"
+                className="w-full bg-[#1877F2] text-white font-semibold"
+              >
+                {isImagePrimary
+                  ? 'Descargar Foto Original HD'
+                  : `Descargar ${mode === 'audio' ? `Audio ${audioFormat.toUpperCase()}` : 'Video MP4'}`}
+              </GlassButton>
+
+              {info.thumbnail && !isImagePrimary && (
+                <GlassButton
+                  material="tinted"
+                  size="md"
+                  onClick={handleSaveThumbnail}
+                  icon={<ImageDown />}
+                  iconPosition="start"
+                  className="w-full bg-slate-800 text-slate-100 font-semibold"
+                >
+                  Guardar miniatura HD
+                </GlassButton>
+              )}
+            </div>
           </BentoCard>
 
           {storiesList.length > 1 && (
