@@ -21,6 +21,7 @@ interface ContextualPanelProps {
   config: AppConfig;
   snowEnabled: boolean;
   onToggleSnow: () => void;
+  onOpenInAlune?: (filePath: string, title?: string, sourcePlatform?: string) => void;
   onConfigUpdated: (cfg: AppConfig) => void;
   onDismissJob: (id: string) => void;
   onClearFinishedJobs: () => void;
@@ -53,6 +54,7 @@ export function ContextualPanel({
   config,
   snowEnabled,
   onToggleSnow,
+  onOpenInAlune,
   onConfigUpdated,
   onDismissJob,
   onClearFinishedJobs,
@@ -125,6 +127,7 @@ export function ContextualPanel({
         jobs={jobs}
         onDismiss={onDismissJob}
         onClearFinished={onClearFinishedJobs}
+        onOpenInAlune={onOpenInAlune}
         onNotify={onNotify}
       />
 

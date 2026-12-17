@@ -1,6 +1,6 @@
 [package]
 name = "mediadownloader-ultra"
-version = "5.6.0"
+version = "5.7.0"
 edition = "2021"
 description = "MediaDownloader Ultra - App de escritorio nativa en Rust + Tauri v2 + React"
 

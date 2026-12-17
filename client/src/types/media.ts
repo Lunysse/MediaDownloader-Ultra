@@ -7,6 +7,7 @@ export type TabId =
   | 'instagram'
   | 'generic'
   | 'gif'
+  | 'alune'
   | 'history'
   | 'roadmap';
 
@@ -60,7 +61,44 @@ export type PlatformKey =
   | 'facebook'
   | 'instagram'
   | 'generic'
-  | 'gif';
+  | 'gif'
+  | 'alune';
+
+export type AluneOperation = 'trim' | 'mute' | 'split' | 'audio_only';
+export type AluneVideoFormat = 'mp4' | 'mkv' | 'mov' | 'webm';
+export type AluneQualityPreset = 'copy' | 'high' | 'medium' | 'light';
+export type AluneFpsOption = 'original' | '60' | '30' | '24';
+
+export interface AluneVideoMeta {
+  filePath: string;
+  fileName: string;
+  fileSize: string;
+  duration: number;
+  width: number;
+  height: number;
+  fps: number;
+  videoCodec: string;
+  hasAudio: boolean;
+  audioCodec?: string | null;
+  container: string;
+}
+
+export interface AluneSession {
+  id: string;
+  title: string;
+  filePath: string;
+  meta: AluneVideoMeta | null;
+  loading: boolean;
+  error?: string | null;
+  startSec: number;
+  endSec: number;
+  operation: AluneOperation;
+  videoFormat: AluneVideoFormat;
+  audioFormat: AudioFormat;
+  quality: AluneQualityPreset;
+  fps: AluneFpsOption;
+  sourcePlatform?: string;
+}
 
 export interface AppConfig {
   downloadDir: string;

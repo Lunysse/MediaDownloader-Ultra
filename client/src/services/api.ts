@@ -68,7 +68,7 @@ export const api = {
     title: string;
     thumbnail?: string;
   }) {
-    return invoke<{ success: boolean; message: string }>('download_youtube', { req: payload });
+    return invoke<{ success: boolean; message: string; jobId?: string }>('download_youtube', { req: payload });
   },
 
   downloadTikTok(payload: {
@@ -80,7 +80,7 @@ export const api = {
     thumbnail?: string;
     directMediaUrl?: string;
   }) {
-    return invoke<{ success: boolean; message: string }>('download_tiktok_cmd', { req: payload });
+    return invoke<{ success: boolean; message: string; jobId?: string }>('download_tiktok_cmd', { req: payload });
   },
 
   downloadSpotify(payload: {
@@ -102,7 +102,7 @@ export const api = {
     directMediaUrl?: string;
     qualityUrls?: Record<string, string>;
   }) {
-    return invoke<{ success: boolean; message: string }>('download_twitter_cmd', { req: payload });
+    return invoke<{ success: boolean; message: string; jobId?: string }>('download_twitter_cmd', { req: payload });
   },
 
   createShareableTwitterGif(mediaUrl: string, title?: string) {
@@ -138,7 +138,7 @@ export const api = {
     title: string;
     thumbnail?: string;
   }) {
-    return invoke<{ success: boolean; message: string }>('download_facebook', { req: payload });
+    return invoke<{ success: boolean; message: string; jobId?: string }>('download_facebook', { req: payload });
   },
 
   getFbAuthStatus() {
@@ -170,7 +170,7 @@ export const api = {
     thumbnail?: string;
     directMediaUrl?: string;
   }) {
-    return invoke<{ success: boolean; message: string }>('download_generic', { req: payload });
+    return invoke<{ success: boolean; message: string; jobId?: string }>('download_generic', { req: payload });
   },
 
   /**
@@ -196,7 +196,7 @@ export const api = {
       body = await file.arrayBuffer();
     }
 
-    return invoke<{ success: boolean; message: string }>('convert_video_to_gif_cmd', body, { headers });
+    return invoke<{ success: boolean; message: string; jobId?: string }>('convert_video_to_gif_cmd', body, { headers });
   },
 
   cancelJob(jobId: string) {
@@ -228,6 +228,30 @@ export const api = {
   pickFolder(initialDir?: string) {
     return invoke<{ success: boolean; selected: string | null }>('pick_folder_cmd', {
       initialDir: initialDir ?? null
+    });
+  },
+
+  pickVideoFile() {
+    return invoke<{ success: boolean; selected: string | null }>('pick_video_file_cmd');
+  },
+
+  aluneProbeVideo(filePath: string) {
+    return invoke<import('../types/media').AluneVideoMeta>('alune_probe_video_cmd', { filePath });
+  },
+
+  aluneExport(payload: {
+    inputPath: string;
+    title?: string;
+    operation: import('../types/media').AluneOperation;
+    videoFormat: import('../types/media').AluneVideoFormat;
+    audioFormat: AudioFormat;
+    quality: import('../types/media').AluneQualityPreset;
+    fps: import('../types/media').AluneFpsOption;
+    startSec: number;
+    endSec: number;
+  }) {
+    return invoke<{ success: boolean; message: string; jobId?: string }>('alune_export_cmd', {
+      req: payload
     });
   },
 

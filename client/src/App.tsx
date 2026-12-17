@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { Clock, Sparkles } from 'lucide-react';
 import { AdminInboxModal } from './components/AdminInboxModal';
@@ -13,6 +13,7 @@ import { CinematicSplash } from './components/motion/CinematicSplash';
 import { DownloadDropletOverlay } from './components/motion/DownloadDropletOverlay';
 import { InteractiveAuroraBg } from './components/motion/InteractiveAuroraBg';
 import { SantaHat, SnowflakeSvg } from './components/seasonal/ChristmasAccents';
+import { AluneEditorTab } from './components/tabs/AluneEditorTab';
 import { FacebookTab } from './components/tabs/FacebookTab';
 import { GenericWebTab } from './components/tabs/GenericWebTab';
 import { GifConverterTab } from './components/tabs/GifConverterTab';
@@ -26,8 +27,8 @@ import { YouTubeTab } from './components/tabs/YouTubeTab';
 import { motionTokens, pageTransitionVariants } from './design/motionTokens';
 import { buildThemeVars } from './design/platformTheme';
 import { useDownloadSocket } from './hooks/useDownloadSocket';
-import { api } from './services/api';
-import type { TabId, ToastItem, UpdateCheckResult } from './types/media';
+import { api, formatApiError } from './services/api';
+import type { AluneSession, TabId, ToastItem, UpdateCheckResult } from './types/media';
 
 const PAGE_HEADINGS: Record<TabId, { lead: string; italic: string; subtitle: string }> = {
   youtube: {
@@ -70,6 +71,11 @@ const PAGE_HEADINGS: Record<TabId, { lead: string; italic: string; subtitle: str
     italic: 'Video a GIF',
     subtitle: 'Paleta adaptativa Lanczos en FFmpeg desde archivo local o URL.'
   },
+  alune: {
+    lead: 'Editor',
+    italic: 'Alune Studio',
+    subtitle: 'Timeline multipista estilo Premiere Pro en Rust + FFmpeg para cortar, silenciar y separar.'
+  },
   history: {
     lead: 'Biblioteca',
     italic: '& Historial',
@@ -94,6 +100,9 @@ export function App() {
   const [splashDone, setSplashDone] = useState(false);
   const [snowEnabled, setSnowEnabled] = useState(true);
   const [clock, setClock] = useState({ time: '--:--', date: '' });
+  const [aluneSessions, setAluneSessions] = useState<AluneSession[]>([]);
+  const [activeAluneSessionId, setActiveAluneSessionId] = useState<string | null>(null);
+  const aluneQueueRef = useRef<Map<string, { title?: string; sourcePlatform?: string }>>(new Map());
 
   const {
     connected,
@@ -124,6 +133,113 @@ export function App() {
       toast.info(message);
     }
   }, []);
+
+  const updateAluneSession = useCallback((id: string, patch: Partial<AluneSession>) => {
+    setAluneSessions((prev) => prev.map((s) => (s.id === id ? { ...s, ...patch } : s)));
+  }, []);
+
+  const openInAluneSession = useCallback(
+    (filePath: string, title?: string, sourcePlatform?: string) => {
+      if (!filePath) return;
+      const fileName = filePath.replace(/\\/g, '/').split('/').pop() || 'Video';
+      const stem = fileName.replace(/\.[^.]+$/, '');
+      const cleanTitle = (title && title.trim()) || stem || 'Clip Alune';
+      const id = `alune_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+
+      setAluneSessions((prev) => {
+        const existing = prev.find((s) => s.filePath.toLowerCase() === filePath.toLowerCase());
+        if (existing) {
+          setActiveAluneSessionId(existing.id);
+          return prev;
+        }
+        const next: AluneSession = {
+          id,
+          title: cleanTitle,
+          filePath,
+          meta: null,
+          loading: true,
+          error: null,
+          startSec: 0,
+          endSec: 0,
+          operation: 'trim',
+          videoFormat: 'mp4',
+          audioFormat: 'mp3',
+          quality: 'copy',
+          fps: 'original',
+          sourcePlatform
+        };
+        setActiveAluneSessionId(id);
+        return [...prev, next];
+      });
+
+      setActiveTab('alune');
+
+      api
+        .aluneProbeVideo(filePath)
+        .then((meta) => {
+          setAluneSessions((prev) =>
+            prev.map((s) =>
+              s.filePath.toLowerCase() === filePath.toLowerCase()
+                ? {
+                    ...s,
+                    meta,
+                    loading: false,
+                    error: null,
+                    endSec: s.endSec > 0 ? s.endSec : Number((meta.duration || 0).toFixed(2))
+                  }
+                : s
+            )
+          );
+        })
+        .catch((err) => {
+          const msg = formatApiError(err, 'No se pudo inspeccionar el video');
+          setAluneSessions((prev) =>
+            prev.map((s) =>
+              s.filePath.toLowerCase() === filePath.toLowerCase()
+                ? { ...s, loading: false, error: msg }
+                : s
+            )
+          );
+        });
+    },
+    []
+  );
+
+  const closeAluneSession = useCallback((id: string) => {
+    setAluneSessions((prev) => {
+      const filtered = prev.filter((s) => s.id !== id);
+      setActiveAluneSessionId((cur) => {
+        if (cur !== id) return cur;
+        return filtered.length > 0 ? filtered[filtered.length - 1].id : null;
+      });
+      return filtered;
+    });
+  }, []);
+
+  const queueJobToAlune = useCallback(
+    (jobId?: string, title?: string, sourcePlatform?: string) => {
+      if (!jobId) return;
+      aluneQueueRef.current.set(jobId, { title, sourcePlatform });
+      notify('Se abrirá en Alune Studio automáticamente al finalizar la descarga.', 'info');
+    },
+    [notify]
+  );
+
+  // Importa automáticamente en una nueva sesión de Alune cualquier descarga en cola
+  useEffect(() => {
+    if (aluneQueueRef.current.size === 0) return;
+    for (const job of jobs) {
+      const queued = aluneQueueRef.current.get(job.id);
+      if (!queued) continue;
+      if (job.status === 'completed' && job.filePath) {
+        aluneQueueRef.current.delete(job.id);
+        openInAluneSession(job.filePath, queued.title || job.title, queued.sourcePlatform || job.platform);
+        notify(`Importado en Alune Studio: ${queued.title || job.title}`, 'success');
+      } else if (job.status === 'cancelled' || job.status === 'error') {
+        aluneQueueRef.current.delete(job.id);
+      }
+    }
+  }, [jobs, notify, openInAluneSession]);
 
   const runUpdateCheck = useCallback(
     async (silent: boolean) => {
@@ -324,6 +440,7 @@ export function App() {
                         config={config}
                         initialUrl={pendingUrl?.tab === 'youtube' ? pendingUrl.url : ''}
                         onSwitchPlatform={handleSwitchPlatform}
+                        onQueueJobToAlune={queueJobToAlune}
                         onConfigUpdated={setConfig}
                         onNotify={notify}
                       />
@@ -333,6 +450,7 @@ export function App() {
                         config={config}
                         initialUrl={pendingUrl?.tab === 'tiktok' ? pendingUrl.url : ''}
                         onSwitchPlatform={handleSwitchPlatform}
+                        onQueueJobToAlune={queueJobToAlune}
                         onConfigUpdated={setConfig}
                         onNotify={notify}
                       />
@@ -351,6 +469,7 @@ export function App() {
                         config={config}
                         initialUrl={pendingUrl?.tab === 'twitter' ? pendingUrl.url : ''}
                         onSwitchPlatform={handleSwitchPlatform}
+                        onQueueJobToAlune={queueJobToAlune}
                         onConfigUpdated={setConfig}
                         onNotify={notify}
                       />
@@ -360,6 +479,7 @@ export function App() {
                         config={config}
                         initialUrl={pendingUrl?.tab === 'facebook' ? pendingUrl.url : ''}
                         onSwitchPlatform={handleSwitchPlatform}
+                        onQueueJobToAlune={queueJobToAlune}
                         onConfigUpdated={setConfig}
                         onNotify={notify}
                       />
@@ -374,15 +494,41 @@ export function App() {
                       />
                     )}
                     {activeTab === 'generic' && (
-                      <GenericWebTab config={config} onConfigUpdated={setConfig} onNotify={notify} />
+                      <GenericWebTab
+                        config={config}
+                        onQueueJobToAlune={queueJobToAlune}
+                        onConfigUpdated={setConfig}
+                        onNotify={notify}
+                      />
                     )}
                     {activeTab === 'gif' && (
-                      <GifConverterTab config={config} onConfigUpdated={setConfig} onNotify={notify} />
+                      <GifConverterTab
+                        config={config}
+                        onQueueJobToAlune={queueJobToAlune}
+                        onOpenInAlune={openInAluneSession}
+                        onConfigUpdated={setConfig}
+                        onNotify={notify}
+                      />
+                    )}
+                    {activeTab === 'alune' && (
+                      <AluneEditorTab
+                        config={config}
+                        history={history}
+                        sessions={aluneSessions}
+                        activeSessionId={activeAluneSessionId}
+                        onSelectSession={setActiveAluneSessionId}
+                        onCloseSession={closeAluneSession}
+                        onUpdateSession={updateAluneSession}
+                        onOpenFileInSession={openInAluneSession}
+                        onConfigUpdated={setConfig}
+                        onNotify={notify}
+                      />
                     )}
                     {activeTab === 'history' && (
                       <HistoryTab
                         history={history}
                         config={config}
+                        onOpenInAlune={openInAluneSession}
                         onConfigUpdated={setConfig}
                         onNotify={notify}
                       />
@@ -398,6 +544,7 @@ export function App() {
                 config={config}
                 snowEnabled={snowEnabled}
                 onToggleSnow={() => setSnowEnabled((v) => !v)}
+                onOpenInAlune={openInAluneSession}
                 onConfigUpdated={setConfig}
                 onDismissJob={dismissJob}
                 onClearFinishedJobs={clearFinishedJobs}

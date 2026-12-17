@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { motion } from 'framer-motion';
-import { FileVideo, Sparkles, Upload } from 'lucide-react';
+import { FileVideo, FolderOpen, Scissors, Sparkles, Upload } from 'lucide-react';
 import { buttonTap, staggerContainerVariants } from '../../design/motionTokens';
 import { api, formatApiError } from '../../services/api';
 import type { AppConfig } from '../../types/media';
@@ -10,11 +10,19 @@ import { launchDownloadDroplet } from '../motion/DownloadDropletOverlay';
 
 interface Props {
   config: AppConfig;
+  onQueueJobToAlune?: (jobId?: string, title?: string, sourcePlatform?: string) => void;
+  onOpenInAlune?: (filePath: string, title?: string, sourcePlatform?: string) => void;
   onConfigUpdated: (cfg: AppConfig) => void;
   onNotify: (msg: string, type?: 'info' | 'success' | 'error') => void;
 }
 
-export function GifConverterTab({ config, onConfigUpdated, onNotify }: Props) {
+export function GifConverterTab({
+  config,
+  onQueueJobToAlune,
+  onOpenInAlune,
+  onConfigUpdated,
+  onNotify
+}: Props) {
   const [file, setFile] = useState<File | null>(null);
   const [videoUrl, setVideoUrl] = useState('');
   const [quality, setQuality] = useState<'high' | 'medium' | 'light'>('medium');
@@ -47,6 +55,44 @@ export function GifConverterTab({ config, onConfigUpdated, onNotify }: Props) {
       onNotify(formatApiError(err, 'Error convirtiendo a GIF'), 'error');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleSendUrlToAlune = async (triggerEl?: HTMLElement | null) => {
+    const cleanUrl = videoUrl.trim();
+    if (!cleanUrl) {
+      onNotify('Pega una URL de video arriba para enviarla a Alune Studio.', 'info');
+      return;
+    }
+    setSubmitting(true);
+    launchDownloadDroplet(triggerEl ?? null, 'gif');
+    try {
+      const res = await api.downloadGeneric({
+        url: cleanUrl,
+        mode: 'video',
+        quality: 'best',
+        audioFormat: 'mp3',
+        title: 'Clip para Alune Studio'
+      });
+      if (res.jobId) {
+        onQueueJobToAlune?.(res.jobId, 'Clip desde GIF Studio', 'gif');
+      }
+      onNotify('Descargando video para abrirlo en Alune Studio...', 'success');
+    } catch (err) {
+      onNotify(formatApiError(err, 'No se pudo enviar la URL a Alune Studio'), 'error');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleOpenLocalInAlune = async () => {
+    try {
+      const picked = await api.pickVideoFile();
+      if (picked.selected) {
+        onOpenInAlune?.(picked.selected, undefined, 'gif');
+      }
+    } catch (err) {
+      onNotify(formatApiError(err, 'No se pudo abrir el selector de video'), 'error');
     }
   };
 
@@ -168,6 +214,37 @@ export function GifConverterTab({ config, onConfigUpdated, onNotify }: Props) {
           <Sparkles className="w-4 h-4" />
           <span>{submitting ? 'Procesando...' : 'Generar GIF Animado'}</span>
         </motion.button>
+
+        <div className="rounded-2xl bg-purple-500/10 border border-purple-400/25 p-3 space-y-2">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-purple-200">
+            <Scissors className="w-3.5 h-3.5 text-purple-300" />
+            <span>Editor Alune Studio</span>
+          </div>
+          <p className="text-[11px] text-slate-400 leading-relaxed">
+            Prefieres recortar, quitar audio o ajustar FPS antes de exportar? Ábrelo en una nueva sesión de Alune.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <motion.button
+              type="button"
+              whileTap={buttonTap}
+              disabled={submitting || !videoUrl.trim()}
+              onClick={(e) => handleSendUrlToAlune(e.currentTarget)}
+              className="flex-1 px-3 py-2 rounded-full bg-purple-500/30 hover:bg-purple-500/45 disabled:opacity-45 border border-purple-400/45 text-[11px] font-semibold text-white flex items-center justify-center gap-1.5 cursor-pointer transition"
+            >
+              <Scissors className="w-3 h-3" />
+              <span>Enviar URL a Alune</span>
+            </motion.button>
+            <motion.button
+              type="button"
+              whileTap={buttonTap}
+              onClick={handleOpenLocalInAlune}
+              className="flex-1 px-3 py-2 rounded-full bg-white/[0.08] hover:bg-white/[0.15] border border-white/15 text-[11px] font-semibold text-slate-200 flex items-center justify-center gap-1.5 cursor-pointer transition"
+            >
+              <FolderOpen className="w-3 h-3 text-purple-300" />
+              <span>Abrir video PC</span>
+            </motion.button>
+          </div>
+        </div>
       </BentoCard>
 
       <BentoCard tone="light" padding="md" className="col-span-12">

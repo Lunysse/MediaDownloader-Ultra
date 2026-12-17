@@ -19,6 +19,7 @@ const PLATFORM_LABELS: Record<TabId, string> = {
   instagram: 'Instagram',
   generic: 'Web Universal',
   gif: 'Video a GIF',
+  alune: 'Alune Studio',
   history: 'Biblioteca',
   roadmap: 'Novedades'
 };

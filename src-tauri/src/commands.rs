@@ -1,6 +1,7 @@
+use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, RwLock};
 
 use chrono::Utc;
 use reqwest::Client;
@@ -12,13 +13,17 @@ use crate::config::AppConfigState;
 use crate::download_manager::DownloadManager;
 use crate::drag::{canonical_drag_path, perform_os_file_drag};
 use crate::models::{
-    normalize_audio_format, FacebookDownloadReq, GenericDownloadReq, InstagramDownloadReq,
-    SpotifyDownloadReq, SuggestionItem, TikTokDownloadReq, TwitterDownloadReq, YouTubeDownloadReq,
+    normalize_audio_format, AluneExportReq, FacebookDownloadReq, GenericDownloadReq,
+    InstagramDownloadReq, SpotifyDownloadReq, SuggestionItem, TikTokDownloadReq,
+    TwitterDownloadReq, YouTubeDownloadReq,
 };
 use crate::security::{
     build_safe_http_client, is_dangerous_magic_bytes, is_path_inside_dirs, sanitize_path,
     validate_ffmpeg_timestamp, validate_url, verify_safe_media_bytes, verify_safe_media_file,
     SAFE_UPLOAD_VIDEO_EXTENSIONS,
+};
+use crate::services::alune::{
+    probe_video_metadata, run_alune_export, AluneExportOpts, AluneVideoMeta,
 };
 use crate::services::facebook::{
     download_facebook_media, fb_session_public, get_facebook_info, load_fb_session,
@@ -56,6 +61,7 @@ pub struct AppState {
     pub config: Arc<AppConfigState>,
     pub dm: Arc<DownloadManager>,
     pub http: Client,
+    pub authorized_editor_files: RwLock<HashSet<PathBuf>>,
 }
 
 impl AppState {
@@ -64,7 +70,12 @@ impl AppState {
         cleanup_stale_staging_dirs(&config.temp_dir);
         let dm = Arc::new(DownloadManager::new(config.clone()));
         let http = build_safe_http_client();
-        Self { config, dm, http }
+        Self {
+            config,
+            dm,
+            http,
+            authorized_editor_files: RwLock::new(HashSet::new()),
+        }
     }
 }
 
@@ -100,7 +111,20 @@ fn clean_windows_explorer_path(p: &Path) -> Result<String, String> {
 
 pub fn authorize_local_path(state: &AppState, raw: &str) -> Option<PathBuf> {
     let p = PathBuf::from(raw);
-    if is_path_inside_dirs(&p, &state.config.allowed_media_dirs()) || state.dm.is_in_history(&p) {
+    let is_editor_authorized = state
+        .authorized_editor_files
+        .read()
+        .map(|guard| {
+            guard.contains(&p)
+                || guard
+                    .iter()
+                    .any(|allowed| allowed.to_string_lossy().eq_ignore_ascii_case(raw.trim()))
+        })
+        .unwrap_or(false);
+    if is_editor_authorized
+        || is_path_inside_dirs(&p, &state.config.allowed_media_dirs())
+        || state.dm.is_in_history(&p)
+    {
         Some(p)
     } else {
         None
@@ -265,6 +289,7 @@ pub fn download_youtube(
         cover.clone(),
     );
 
+    let job_id = job.id.clone();
     let dm = state.dm.clone();
     let bins = state.config.binary_paths();
     tauri::async_runtime::spawn(async move {
@@ -288,7 +313,7 @@ pub fn download_youtube(
         finish_job(dm, &job.id, title, None, &format!("youtube_{mode}"), quality, if mode == "audio" { audio_format } else { "mp4".into() }, cover, res, "¡Descarga de YouTube completada!");
     });
 
-    Ok(json!({ "success": true, "message": "Descarga de YouTube iniciada." }))
+    Ok(json!({ "success": true, "message": "Descarga de YouTube iniciada.", "jobId": job_id }))
 }
 
 #[tauri::command]
@@ -317,6 +342,7 @@ pub fn download_tiktok_cmd(
         cover.clone(),
     );
 
+    let job_id = job.id.clone();
     let dm = state.dm.clone();
     let bins = state.config.binary_paths();
     let http = state.http.clone();
@@ -341,7 +367,7 @@ pub fn download_tiktok_cmd(
         finish_job(dm, &job.id, title, None, &format!("tiktok_{mode}"), quality, if mode == "audio" { audio_format } else { "mp4".into() }, cover, res, "¡TikTok descargado sin marca de agua!");
     });
 
-    Ok(json!({ "success": true, "message": "Descarga de TikTok iniciada." }))
+    Ok(json!({ "success": true, "message": "Descarga de TikTok iniciada.", "jobId": job_id }))
 }
 
 #[tauri::command]
@@ -462,6 +488,7 @@ pub fn download_twitter_cmd(
         cover.clone(),
     );
 
+    let job_id = job.id.clone();
     let dm = state.dm.clone();
     let bins = state.config.binary_paths();
     let http = state.http.clone();
@@ -492,7 +519,7 @@ pub fn download_twitter_cmd(
         finish_job(dm, &job.id, title, None, &format!("twitter_{mode}"), quality, fmt, cover, res, "¡Descarga de X finalizada!");
     });
 
-    Ok(json!({ "success": true, "message": "Descarga de X iniciada." }))
+    Ok(json!({ "success": true, "message": "Descarga de X iniciada.", "jobId": job_id }))
 }
 
 #[tauri::command]
@@ -558,6 +585,7 @@ pub fn download_facebook(
         cover.clone(),
     );
 
+    let job_id = job.id.clone();
     let dm = state.dm.clone();
     let bins = state.config.binary_paths();
     let http = state.http.clone();
@@ -612,7 +640,7 @@ pub fn download_facebook(
         );
     });
 
-    Ok(json!({ "success": true, "message": "Descarga de Facebook iniciada." }))
+    Ok(json!({ "success": true, "message": "Descarga de Facebook iniciada.", "jobId": job_id }))
 }
 
 #[tauri::command]
@@ -714,6 +742,7 @@ pub fn download_generic(
         cover.clone(),
     );
 
+    let job_id = job.id.clone();
     let dm = state.dm.clone();
     let bins = state.config.binary_paths();
     let http = state.http.clone();
@@ -800,7 +829,7 @@ pub fn download_generic(
         finish_job(dm, &job.id, title, None, &format!("generic_{mode}"), quality, if mode == "audio" { audio_format } else { "mp4".into() }, cover, res, "¡Descarga web finalizada!");
     });
 
-    Ok(json!({ "success": true, "message": "Descarga web iniciada." }))
+    Ok(json!({ "success": true, "message": "Descarga web iniciada.", "jobId": job_id }))
 }
 
 fn decode_header_val(headers: &tauri::http::HeaderMap, key: &str) -> Option<String> {
@@ -884,6 +913,7 @@ pub fn convert_video_to_gif_cmd(
         None,
     );
 
+    let job_id = job.id.clone();
     let dm = state.dm.clone();
     let bins = state.config.binary_paths();
     tauri::async_runtime::spawn(async move {
@@ -937,7 +967,7 @@ pub fn convert_video_to_gif_cmd(
         finish_job(dm, &job.id, title, None, "custom_gif", format!("GIF ({quality})"), "gif".into(), None, final_res, "¡GIF animado generado con éxito!");
     });
 
-    Ok(json!({ "success": true, "message": "Conversión a GIF iniciada." }))
+    Ok(json!({ "success": true, "message": "Conversión a GIF iniciada.", "jobId": job_id }))
 }
 
 #[tauri::command]
@@ -1066,6 +1096,216 @@ pub async fn pick_folder_cmd(initial_dir: Option<String>) -> Result<Value, Strin
         let _ = initial_dir;
         Ok(json!({ "success": true, "selected": Value::Null }))
     }
+}
+
+#[tauri::command]
+pub async fn pick_video_file_cmd(state: State<'_, AppState>) -> Result<Value, String> {
+    #[cfg(target_os = "windows")]
+    {
+        use base64::Engine as _;
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+
+        let init = state.config.get_platform_dir("alune").to_string_lossy().to_string();
+        let selected = tokio::task::spawn_blocking(move || -> Result<Option<String>, String> {
+            let init_b64 = base64::engine::general_purpose::STANDARD.encode(init.as_bytes());
+            let ps_script = format!(
+                "Add-Type -AssemblyName System.Windows.Forms; \
+                 $initPath = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('{init_b64}')); \
+                 $owner = New-Object System.Windows.Forms.Form; \
+                 $owner.TopMost = $true; \
+                 $owner.StartPosition = 'CenterScreen'; \
+                 $dlg = New-Object System.Windows.Forms.OpenFileDialog; \
+                 $dlg.Title = 'Seleccionar video para editar en Alune Studio'; \
+                 $dlg.Filter = 'Videos (*.mp4;*.mkv;*.mov;*.webm;*.avi;*.m4v;*.flv)|*.mp4;*.mkv;*.mov;*.webm;*.avi;*.m4v;*.flv'; \
+                 if ($initPath -ne '' -and (Test-Path -LiteralPath $initPath)) {{ $dlg.InitialDirectory = $initPath }}; \
+                 $res = $dlg.ShowDialog($owner); \
+                 $owner.Dispose(); \
+                 if ($res -eq [System.Windows.Forms.DialogResult]::OK -and $dlg.FileName) {{ \
+                   Write-Output ([System.Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($dlg.FileName))) \
+                 }}"
+            );
+
+            let output = std::process::Command::new("powershell.exe")
+                .args(["-NoProfile", "-STA", "-Command", &ps_script])
+                .creation_flags(CREATE_NO_WINDOW)
+                .output()
+                .map_err(|e| format!("No se pudo abrir el selector de videos: {e}"))?;
+
+            let b64 = String::from_utf8_lossy(&output.stdout).trim().to_string();
+            if b64.is_empty() {
+                return Ok(None);
+            }
+            let decoded = base64::engine::general_purpose::STANDARD
+                .decode(&b64)
+                .map_err(|e| format!("Error decodificando ruta seleccionada: {e}"))?;
+            let path_str = String::from_utf8(decoded)
+                .map_err(|e| format!("Ruta UTF-8 inválida: {e}"))?;
+            if path_str.trim().is_empty() {
+                Ok(None)
+            } else {
+                Ok(Some(path_str))
+            }
+        })
+        .await
+        .map_err(|e| format!("Error en selector de video: {e}"))??;
+
+        if let Some(ref raw_path) = selected {
+            let p = PathBuf::from(raw_path);
+            verify_safe_media_file(&p, false, false)?;
+            if let Ok(mut guard) = state.authorized_editor_files.write() {
+                guard.insert(p);
+            }
+        }
+
+        Ok(json!({ "success": true, "selected": selected }))
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = state;
+        Ok(json!({ "success": true, "selected": Value::Null }))
+    }
+}
+
+#[tauri::command]
+pub async fn alune_probe_video_cmd(
+    state: State<'_, AppState>,
+    file_path: String,
+) -> Result<AluneVideoMeta, String> {
+    let resolved = authorize_local_path(&state, &file_path)
+        .ok_or_else(|| "Acceso denegado: selecciona el archivo desde Alune o descargas.".to_string())?;
+    verify_safe_media_file(&resolved, false, false)?;
+    let bins = state.config.binary_paths();
+    probe_video_metadata(&bins, &resolved).await
+}
+
+#[tauri::command]
+pub fn alune_export_cmd(
+    state: State<'_, AppState>,
+    req: AluneExportReq,
+) -> Result<Value, String> {
+    let resolved_input = authorize_local_path(&state, &req.input_path)
+        .ok_or_else(|| "Acceso denegado: video origen fuera de rutas autorizadas.".to_string())?;
+    verify_safe_media_file(&resolved_input, false, false)?;
+
+    let output_dir = resolve_out_dir_for(&state, "alune", req.output_dir.as_deref())?;
+    let operation = req
+        .operation
+        .unwrap_or_else(|| "trim".to_string())
+        .to_lowercase();
+    let video_format = req.video_format.unwrap_or_else(|| "mp4".to_string());
+    let audio_format = req.audio_format.unwrap_or_else(|| "mp3".to_string());
+    let quality = req.quality.unwrap_or_else(|| "copy".to_string());
+    let fps = req.fps.unwrap_or_else(|| "original".to_string());
+    let title = req
+        .title
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| {
+            resolved_input
+                .file_stem()
+                .map(|n| n.to_string_lossy().to_string())
+                .unwrap_or_else(|| "Alune_Edit".to_string())
+        });
+
+    let start_sec = req.start_sec.unwrap_or(0.0).max(0.0);
+    let end_sec = req.end_sec.unwrap_or(0.0);
+
+    let mode_label = match operation.as_str() {
+        "mute" => "mute",
+        "split" => "split",
+        "audio_only" => "audio",
+        _ => "trim",
+    };
+    let display_fmt = if operation == "audio_only" {
+        audio_format.clone()
+    } else {
+        video_format.clone()
+    };
+
+    let (job, cancel_rx) = state.dm.create_job(
+        format!("Alune · {title}"),
+        "alune",
+        mode_label,
+        Some(quality.clone()),
+        Some(display_fmt),
+        None,
+    );
+
+    let job_id = job.id.clone();
+    let dm = state.dm.clone();
+    let bins = state.config.binary_paths();
+    tauri::async_runtime::spawn(async move {
+        let export_res = run_alune_export(
+            &bins,
+            AluneExportOpts {
+                input_path: resolved_input,
+                output_dir,
+                title: title.clone(),
+                operation: operation.clone(),
+                video_format: video_format.clone(),
+                audio_format: audio_format.clone(),
+                quality: quality.clone(),
+                fps: fps.clone(),
+                start_sec,
+                end_sec,
+            },
+            dm.clone(),
+            &job.id,
+            cancel_rx,
+        )
+        .await;
+
+        match export_res {
+            Ok(out) => {
+                if let Some(audio_path) = out.secondary_audio_path {
+                    if verify_safe_media_file(&audio_path, false, true).is_ok() {
+                        dm.add_to_history(DownloadManager::build_history_item(
+                            format!("{title} (Pista Audio)"),
+                            None,
+                            "alune_audio",
+                            Some(quality.clone()),
+                            Some(out.audio_ext.clone()),
+                            audio_path,
+                            None,
+                        ));
+                    }
+                }
+                let q_label = if operation == "audio_only" {
+                    "Audio extraído".to_string()
+                } else {
+                    format!("{quality} · {fps}fps")
+                };
+                finish_job(
+                    dm,
+                    &job.id,
+                    title,
+                    None,
+                    &format!("alune_{mode_label}"),
+                    q_label,
+                    out.video_ext,
+                    None,
+                    Ok(out.primary_path),
+                    "¡Exportación de Alune Studio completada!",
+                );
+            }
+            Err(e) => {
+                finish_job(
+                    dm,
+                    &job.id,
+                    title,
+                    None,
+                    &format!("alune_{mode_label}"),
+                    quality,
+                    video_format,
+                    None,
+                    Err(e),
+                    "",
+                );
+            }
+        }
+    });
+
+    Ok(json!({ "success": true, "message": "Renderizado en Alune Studio iniciado.", "jobId": job_id }))
 }
 
 #[tauri::command]

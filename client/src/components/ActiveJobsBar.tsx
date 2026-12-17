@@ -8,6 +8,7 @@ import {
   ImageDown,
   Music,
   Play,
+  Scissors,
   Trash2,
   X,
   XCircle
@@ -27,6 +28,7 @@ interface ActiveJobsBarProps {
   jobs: DownloadJob[];
   onDismiss: (id: string) => void;
   onClearFinished: () => void;
+  onOpenInAlune?: (filePath: string, title?: string, sourcePlatform?: string) => void;
   onNotify: (msg: string, type?: 'info' | 'success' | 'error') => void;
 }
 
@@ -216,6 +218,7 @@ export function ActiveJobsBar({
   jobs,
   onDismiss,
   onClearFinished,
+  onOpenInAlune,
   onNotify
 }: ActiveJobsBarProps) {
   const [ripplePulse, setRipplePulse] = useState<{ id: number; color: string; glow: string } | null>(
@@ -534,6 +537,17 @@ export function ActiveJobsBar({
 
                               {job.status === 'completed' && job.filePath && (
                                 <>
+                                  {onOpenInAlune && /\.(mp4|mkv|mov|webm|avi|m4v|flv)$/i.test(job.filePath) && (
+                                    <motion.button
+                                      type="button"
+                                      whileTap={buttonTap}
+                                      onClick={() => onOpenInAlune(job.filePath!, job.title, job.platform)}
+                                      className="w-6 h-6 rounded-full bg-purple-500/20 hover:bg-purple-500/35 border border-purple-400/35 text-purple-200 flex items-center justify-center transition cursor-pointer"
+                                      title="Editar en Alune Studio"
+                                    >
+                                      <Scissors className="w-3 h-3" />
+                                    </motion.button>
+                                  )}
                                   <motion.button
                                     type="button"
                                     whileTap={buttonTap}

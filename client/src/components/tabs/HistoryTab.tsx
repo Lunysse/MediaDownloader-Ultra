@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { FolderOpen, Play, Search, Settings2, Trash2 } from 'lucide-react';
+import { FolderOpen, Play, Scissors, Search, Settings2, Trash2 } from 'lucide-react';
 import { buttonTap, motionTokens, staggerContainerVariants } from '../../design/motionTokens';
 import { api, formatApiError } from '../../services/api';
 import type { AppConfig, HistoryItem } from '../../types/media';
@@ -11,11 +11,12 @@ import { RollingNumber } from '../motion/RollingNumber';
 interface Props {
   history: HistoryItem[];
   config: AppConfig;
+  onOpenInAlune?: (filePath: string, title?: string, sourcePlatform?: string) => void;
   onConfigUpdated: (cfg: AppConfig) => void;
   onNotify: (msg: string, type?: 'info' | 'success' | 'error') => void;
 }
 
-export function HistoryTab({ history, config, onConfigUpdated, onNotify }: Props) {
+export function HistoryTab({ history, config, onOpenInAlune, onConfigUpdated, onNotify }: Props) {
   const [query, setQuery] = useState('');
   const [downloadDir, setDownloadDir] = useState(config.downloadDir);
 
@@ -117,7 +118,8 @@ export function HistoryTab({ history, config, onConfigUpdated, onNotify }: Props
               <span className="font-mono text-slate-300">Facebook</span>,{' '}
               <span className="font-mono text-slate-300">Instagram</span>,{' '}
               <span className="font-mono text-slate-300">Web Universal</span>,{' '}
-              <span className="font-mono text-slate-300">GIFs</span>) o la ruta personalizada que elijas en cada pestaña.
+              <span className="font-mono text-slate-300">GIFs</span>,{' '}
+              <span className="font-mono text-slate-300">Alune Studio</span>) o la ruta personalizada que elijas en cada pestaña.
             </p>
           </div>
           <motion.button
@@ -260,6 +262,17 @@ export function HistoryTab({ history, config, onConfigUpdated, onNotify }: Props
                 </div>
 
                 <div className="flex items-center gap-1.5 shrink-0">
+                  {onOpenInAlune && /\.(mp4|mkv|mov|webm|avi|m4v|flv)$/i.test(item.filePath || '') && (
+                    <motion.button
+                      type="button"
+                      whileTap={buttonTap}
+                      onClick={() => onOpenInAlune(item.filePath, item.title || item.fileName, item.type)}
+                      className="w-8 h-8 rounded-full bg-purple-500/20 hover:bg-purple-500/35 border border-purple-400/35 text-purple-200 flex items-center justify-center transition cursor-pointer"
+                      title="Editar video en Alune Studio"
+                    >
+                      <Scissors className="w-3.5 h-3.5" />
+                    </motion.button>
+                  )}
                   <motion.button
                     type="button"
                     whileTap={buttonTap}

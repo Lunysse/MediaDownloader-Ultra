@@ -17,6 +17,7 @@ pub const VALID_PLATFORMS: &[&str] = &[
     "instagram",
     "generic",
     "gif",
+    "alune",
 ];
 
 pub fn default_platform_subfolder(platform: &str) -> &'static str {
@@ -29,6 +30,7 @@ pub fn default_platform_subfolder(platform: &str) -> &'static str {
         "instagram" => "Instagram",
         "generic" => "Web Universal",
         "gif" => "GIFs",
+        "alune" => "Alune Studio",
         _ => "Otros",
     }
 }
@@ -45,6 +47,7 @@ pub struct PersistedConfig {
 pub struct BinaryPaths {
     pub yt_dlp_cmd: String,
     pub ffmpeg_cmd: String,
+    pub ffprobe_cmd: String,
     pub deno_cmd: Option<String>,
     pub bin_dir: PathBuf,
     pub has_local_ffmpeg: bool,
@@ -350,6 +353,13 @@ impl AppConfigState {
             "ffmpeg".to_string()
         };
 
+        let local_probe = bin_dir.join(if is_win { "ffprobe.exe" } else { "ffprobe" });
+        let ffprobe_cmd = if local_probe.exists() {
+            local_probe.to_string_lossy().to_string()
+        } else {
+            "ffprobe".to_string()
+        };
+
         let local_deno = bin_dir.join(if is_win { "deno.exe" } else { "deno" });
         let deno_cmd = if local_deno.exists() {
             Some(local_deno.to_string_lossy().to_string())
@@ -360,6 +370,7 @@ impl AppConfigState {
         BinaryPaths {
             yt_dlp_cmd,
             ffmpeg_cmd,
+            ffprobe_cmd,
             deno_cmd,
             bin_dir,
             has_local_ffmpeg,

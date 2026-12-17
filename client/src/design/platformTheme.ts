@@ -147,6 +147,22 @@ export const PLATFORM_THEMES: Record<TabId, PlatformTheme> = {
     textOnAccent: '#170E02',
     tintedClass: 'bg-[#F59E0B] text-[#170E02]'
   },
+  alune: {
+    id: 'alune',
+    primary: '#A855F7',
+    secondary: '#38BDF8',
+    tertiary: '#D8B4FE',
+    glow: 'rgba(168, 85, 247, 0.42)',
+    softBg: 'rgba(168, 85, 247, 0.16)',
+    border: 'rgba(192, 132, 252, 0.38)',
+    gradient: 'linear-gradient(135deg, #A855F7 0%, #6366F1 52%, #38BDF8 100%)',
+    orbColor: 'rgba(168, 85, 247, 0.36)',
+    aurora1: 'rgba(168, 85, 247, 0.26)',
+    aurora2: 'rgba(56, 189, 248, 0.22)',
+    aurora3: 'rgba(99, 102, 241, 0.18)',
+    textOnAccent: '#FFFFFF',
+    tintedClass: 'bg-[#A855F7] text-white'
+  },
   history: {
     id: 'history',
     primary: '#8B5CF6',

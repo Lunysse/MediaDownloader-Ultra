@@ -2,7 +2,7 @@
 
 <img src="./client/public/favicon.svg" alt="MediaDownloader Ultra Logo" width="110" height="110" />
 
-# MediaDownloader Ultra `v5.6.0`
+# MediaDownloader Ultra `v5.7.0`
 
 ### Lunysse Edition — Descargador Multimedia Nativo para Windows
 
@@ -16,7 +16,7 @@ Aplicación de escritorio **100 % nativa, ultrarrápida y autocontenida** constr
 
 <br />
 
-**[⬇️ Descargar Instalador Oficial para Windows (v5.6.0)](https://github.com/Lunysse/MediaDownloader-Ultra/releases/latest)** &nbsp;·&nbsp; **[📋 Notas de la Versión](https://github.com/Lunysse/MediaDownloader-Ultra/releases/tag/v5.6.0)** &nbsp;·&nbsp; **[🔐 Seguridad y Privacidad](./SECURITY.md)** &nbsp;·&nbsp; **[🐛 Reportar un Problema](https://github.com/Lunysse/MediaDownloader-Ultra/issues/new)**
+**[⬇️ Descargar Instalador Oficial para Windows (v5.7.0)](https://github.com/Lunysse/MediaDownloader-Ultra/releases/latest)** &nbsp;·&nbsp; **[📋 Notas de la Versión](https://github.com/Lunysse/MediaDownloader-Ultra/releases/tag/v5.7.0)** &nbsp;·&nbsp; **[🔐 Seguridad y Privacidad](./SECURITY.md)** &nbsp;·&nbsp; **[🐛 Reportar un Problema](https://github.com/Lunysse/MediaDownloader-Ultra/issues/new)**
 
 </div>
 
@@ -30,7 +30,7 @@ Aplicación de escritorio **100 % nativa, ultrarrápida y autocontenida** constr
 
 ---
 
-## Plataformas y Herramientas Integradas (10 Módulos)
+## Plataformas y Herramientas Integradas (11 Módulos)
 
 | Módulo | ¿Qué puedes hacer? |
 | :--- | :--- |
@@ -42,6 +42,7 @@ Aplicación de escritorio **100 % nativa, ultrarrápida y autocontenida** constr
 | **Instagram Calidad Nativa** | Explora y descarga **Publicaciones (fotos y carruseles), Reels separados, Historias 24h, Historias Destacadas y Foto de Perfil Ultra HD** directamente desde el CDN oficial **sin recompresión** (individual o en paquete `.zip` con modo Anti-Ban), mediante sesión local opcional (`sessionid`) con minitutorial. |
 | **Web Universal** | Escaneo nativo HTML5 en Rust + motor `yt-dlp` para extraer videos `.mp4` directos y streams HLS (`.m3u8`) de sitios públicos (Vimeo, Twitch, Reddit y más). |
 | **Estudio Video a GIF** | Convierte videos locales o por enlace en **GIFs animados de alta nitidez** usando paleta adaptativa Lanczos en FFmpeg con control de inicio, duración y calidad. |
+| **Editor Alune Studio (Multi-sesión)** | Timeline estilo Premiere Pro en Rust + FFmpeg para **cortar videos, quitar audio o separar pistas de audio/video** eligiendo formato (`MP4/MKV/MOV/WEBM`, audio `MP3/M4A/FLAC/WAV`), calidad y FPS; múltiples sesiones en pestañas, envío directo desde YouTube, TikTok, X, Facebook, Web Universal y GIFs. |
 | **Biblioteca, Historial & Carpetas** | Cada red social guarda sus archivos en **su propia carpeta independiente** (configurable en 1 clic), con métricas reales locales (descargas, volumen en MB y gráfica por plataforma), reproducción directa en el reproductor predeterminado de Windows y botón para abrir la ubicación exacta del archivo. |
 | **Próximas Actualizaciones** | Adelanto interactivo del roadmap y de la futura **extensión oficial de navegador** para Google Chrome, Microsoft Edge, Brave y Opera. |
 
@@ -79,7 +80,7 @@ Aplicación de escritorio **100 % nativa, ultrarrápida y autocontenida** constr
 ## Descarga e Instalación (Windows 10 / 11 x64)
 
 ### 1. Instalador Oficial Todo-en-Uno (Recomendado)
-1. Ve a la **[última versión en Releases](https://github.com/Lunysse/MediaDownloader-Ultra/releases/latest)** y descarga **`MediaDownloaderUltra_Setup_5.6.0.exe`**.
+1. Ve a la **[última versión en Releases](https://github.com/Lunysse/MediaDownloader-Ultra/releases/latest)** y descarga **`MediaDownloaderUltra_Setup_5.7.0.exe`**.
 2. Ejecuta el asistente (puedes instalarlo **solo para tu usuario** sin permisos de administrador o para todo el equipo).
 3. Si tu Windows 10 no cuenta con Microsoft Edge WebView2 Runtime, el instalador lo agrega automáticamente.
 4. Al finalizar, abre **MediaDownloader Ultra** y recibirás automáticamente avisos de futuras actualizaciones desde este repositorio.
@@ -90,7 +91,7 @@ Al ser un proyecto independiente sin certificado comercial EV de pago, Windows D
 Puedes comprobar que tu descarga es 100 % idéntica al archivo oficial comparando su huella **SHA-256** con `SHA256SUMS.txt` del Release:
 
 ```powershell
-Get-FileHash .\MediaDownloaderUltra_Setup_5.6.0.exe -Algorithm SHA256
+Get-FileHash .\MediaDownloaderUltra_Setup_5.7.0.exe -Algorithm SHA256
 ```
 
 ---

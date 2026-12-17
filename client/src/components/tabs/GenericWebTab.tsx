@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Download, Film, Globe, ImageDown, Music } from 'lucide-react';
+import { Download, Film, Globe, ImageDown, Music, Scissors } from 'lucide-react';
 import { GlassButton, GlassTabs } from '@/components/liquid-glass';
 import { buttonTap, staggerContainerVariants } from '../../design/motionTokens';
 import { api, formatApiError } from '../../services/api';
@@ -13,13 +13,14 @@ import { launchDownloadDroplet } from '../motion/DownloadDropletOverlay';
 
 interface Props {
   config: AppConfig;
+  onQueueJobToAlune?: (jobId?: string, title?: string, sourcePlatform?: string) => void;
   onConfigUpdated: (cfg: AppConfig) => void;
   onNotify: (msg: string, type?: 'info' | 'success' | 'error') => void;
 }
 
 const AUDIO_FORMATS: AudioFormat[] = ['mp3', 'm4a', 'flac', 'wav'];
 
-export function GenericWebTab({ config, onConfigUpdated, onNotify }: Props) {
+export function GenericWebTab({ config, onQueueJobToAlune, onConfigUpdated, onNotify }: Props) {
   const [url, setUrl] = useState('');
   const [loading, setLoading] = useState(false);
   const [info, setInfo] = useState<GenericWebInfo | null>(null);
@@ -42,18 +43,22 @@ export function GenericWebTab({ config, onConfigUpdated, onNotify }: Props) {
     }
   };
 
-  const handleDownload = async () => {
+  const handleDownload = async (sendToAlune = false) => {
     if (!info) return;
     try {
-      await api.downloadGeneric({
+      const targetMode = sendToAlune ? 'video' : mode;
+      const res = await api.downloadGeneric({
         url: info.url,
-        mode,
+        mode: targetMode,
         quality,
         audioFormat,
         title: info.title,
         thumbnail: info.thumbnail,
         directMediaUrl: info.directMediaUrl
       });
+      if (sendToAlune && res.jobId) {
+        onQueueJobToAlune?.(res.jobId, info.title, 'generic');
+      }
       onNotify('Descarga web universal iniciada.', 'success');
     } catch (err) {
       onNotify(formatApiError(err, 'Error descargando video web'), 'error');
@@ -185,7 +190,7 @@ export function GenericWebTab({ config, onConfigUpdated, onNotify }: Props) {
                 size="lg"
                 onClick={(e) => {
                   launchDownloadDroplet(e.currentTarget, 'generic');
-                  return handleDownload();
+                  return handleDownload(false);
                 }}
                 icon={<Download />}
                 iconPosition="start"
@@ -193,6 +198,31 @@ export function GenericWebTab({ config, onConfigUpdated, onNotify }: Props) {
               >
                 Descargar {mode === 'video' ? 'Video MP4' : `Audio ${audioFormat.toUpperCase()}`}
               </GlassButton>
+
+              {mode === 'video' && (
+                <div className="rounded-2xl bg-purple-500/10 border border-purple-400/25 p-2.5 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-semibold text-purple-200 flex items-center gap-1.5">
+                      <Scissors className="w-3.5 h-3.5 text-purple-300 shrink-0" />
+                      <span>Editor Alune Studio</span>
+                    </p>
+                    <p className="text-[10px] text-slate-400 truncate">
+                      Descarga e importa el video directo en Alune Studio.
+                    </p>
+                  </div>
+                  <motion.button
+                    type="button"
+                    whileTap={buttonTap}
+                    onClick={(e) => {
+                      launchDownloadDroplet(e.currentTarget, 'generic');
+                      return handleDownload(true);
+                    }}
+                    className="shrink-0 px-3 py-1.5 rounded-full bg-purple-500/30 hover:bg-purple-500/45 border border-purple-400/45 text-[11px] font-semibold text-white cursor-pointer transition"
+                  >
+                    Enviar a Alune
+                  </motion.button>
+                </div>
+              )}
 
               {info.thumbnail && (
                 <GlassButton

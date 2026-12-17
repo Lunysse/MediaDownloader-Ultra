@@ -9,6 +9,7 @@ import {
   KeyRound,
   LogOut,
   Music,
+  Scissors,
   ShieldCheck,
   Sparkles,
   UserCheck
@@ -35,6 +36,7 @@ interface Props {
   config: AppConfig;
   initialUrl?: string;
   onSwitchPlatform?: (tab: TabId, url: string) => void;
+  onQueueJobToAlune?: (jobId?: string, title?: string, sourcePlatform?: string) => void;
   onConfigUpdated: (cfg: AppConfig) => void;
   onNotify: (msg: string, type?: 'info' | 'success' | 'error') => void;
 }
@@ -45,6 +47,7 @@ export function FacebookTab({
   config,
   initialUrl = '',
   onSwitchPlatform,
+  onQueueJobToAlune,
   onConfigUpdated,
   onNotify
 }: Props) {
@@ -120,21 +123,25 @@ export function FacebookTab({
     onNotify('Sesión de Facebook desconectada.', 'info');
   };
 
-  const handleDownloadPrimary = async () => {
+  const handleDownloadPrimary = async (sendToAlune = false) => {
     if (!info) return;
-    const isImage = info.mediaType === 'image';
+    const isImage = !sendToAlune && info.mediaType === 'image';
     const resolvedDirect = info.qualityUrls?.[quality] || info.directMediaUrl;
     try {
-      await api.downloadFacebook({
+      const targetMode = sendToAlune ? 'video' : isImage ? 'image' : mode;
+      const res = await api.downloadFacebook({
         url: info.url,
         directMediaUrl: resolvedDirect,
         mediaType: info.mediaType,
-        mode: isImage ? 'image' : mode,
+        mode: targetMode,
         quality,
         audioFormat,
         title: info.title,
         thumbnail: info.thumbnail
       });
+      if (sendToAlune && res.jobId) {
+        onQueueJobToAlune?.(res.jobId, info.title, 'facebook');
+      }
       onNotify(
         isImage ? 'Descargando foto de Historia HD...' : 'Descarga de Facebook iniciada.',
         'success'
@@ -431,7 +438,7 @@ export function FacebookTab({
                 size="lg"
                 onClick={(e) => {
                   launchDownloadDroplet(e.currentTarget, 'facebook');
-                  return handleDownloadPrimary();
+                  return handleDownloadPrimary(false);
                 }}
                 icon={isImagePrimary ? <ImageDown /> : <Download />}
                 iconPosition="start"
@@ -441,6 +448,31 @@ export function FacebookTab({
                   ? 'Descargar Foto Original HD'
                   : `Descargar ${mode === 'audio' ? `Audio ${audioFormat.toUpperCase()}` : 'Video MP4'}`}
               </GlassButton>
+
+              {!isImagePrimary && mode === 'video' && (
+                <div className="rounded-2xl bg-purple-500/10 border border-purple-400/25 p-2.5 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-semibold text-purple-200 flex items-center gap-1.5">
+                      <Scissors className="w-3.5 h-3.5 text-purple-300 shrink-0" />
+                      <span>Editor Alune Studio</span>
+                    </p>
+                    <p className="text-[10px] text-slate-400 truncate">
+                      Descarga e importa el video directo en una nueva sesión.
+                    </p>
+                  </div>
+                  <motion.button
+                    type="button"
+                    whileTap={buttonTap}
+                    onClick={(e) => {
+                      launchDownloadDroplet(e.currentTarget, 'facebook');
+                      return handleDownloadPrimary(true);
+                    }}
+                    className="shrink-0 px-3 py-1.5 rounded-full bg-purple-500/30 hover:bg-purple-500/45 border border-purple-400/45 text-[11px] font-semibold text-white cursor-pointer transition"
+                  >
+                    Enviar a Alune
+                  </motion.button>
+                </div>
+              )}
 
               {info.thumbnail && !isImagePrimary && (
                 <GlassButton

@@ -1,3 +1,4 @@
+pub mod alune;
 pub mod facebook;
 pub mod generic;
 pub mod gif;

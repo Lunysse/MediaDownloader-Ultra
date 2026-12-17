@@ -303,6 +303,21 @@ pub struct GenericDownloadReq {
     pub direct_media_url: Option<String>,
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AluneExportReq {
+    pub input_path: String,
+    pub title: Option<String>,
+    pub operation: Option<String>,
+    pub video_format: Option<String>,
+    pub audio_format: Option<String>,
+    pub quality: Option<String>,
+    pub fps: Option<String>,
+    pub start_sec: Option<f64>,
+    pub end_sec: Option<f64>,
+    pub output_dir: Option<String>,
+}
+
 pub fn normalize_audio_format(raw: Option<&str>) -> String {
     match raw.unwrap_or("mp3").to_lowercase().as_str() {
         "mp3" => "mp3".to_string(),

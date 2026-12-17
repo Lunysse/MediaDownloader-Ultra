@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Download, Film, ImageDown, Music } from 'lucide-react';
+import { Download, Film, ImageDown, Music, Scissors } from 'lucide-react';
 import { GlassButton, GlassTabs } from '@/components/liquid-glass';
 import { buttonTap, staggerContainerVariants } from '../../design/motionTokens';
 import { api, formatApiError } from '../../services/api';
@@ -16,6 +16,7 @@ interface Props {
   config: AppConfig;
   initialUrl?: string;
   onSwitchPlatform?: (tab: TabId, url: string) => void;
+  onQueueJobToAlune?: (jobId?: string, title?: string, sourcePlatform?: string) => void;
   onConfigUpdated: (cfg: AppConfig) => void;
   onNotify: (msg: string, type?: 'info' | 'success' | 'error' | 'yt') => void;
 }
@@ -26,6 +27,7 @@ export function YouTubeTab({
   config,
   initialUrl = '',
   onSwitchPlatform,
+  onQueueJobToAlune,
   onConfigUpdated,
   onNotify
 }: Props) {
@@ -51,17 +53,21 @@ export function YouTubeTab({
     }
   };
 
-  const handleDownload = async () => {
+  const handleDownload = async (sendToAlune = false) => {
     if (!info) return;
     try {
-      await api.downloadYouTube({
+      const targetMode = sendToAlune ? 'video' : mode;
+      const res = await api.downloadYouTube({
         url: info.url,
-        mode,
+        mode: targetMode,
         quality,
         audioFormat,
         title: info.title,
         thumbnail: info.thumbnail
       });
+      if (sendToAlune && res.jobId) {
+        onQueueJobToAlune?.(res.jobId, info.title, 'youtube');
+      }
       onNotify(`Descarga iniciada: ${info.title}`, 'success');
     } catch (err) {
       onNotify(formatApiError(err, 'Error iniciando descarga'), 'error');
@@ -214,7 +220,7 @@ export function YouTubeTab({
                 size="lg"
                 onClick={(e) => {
                   launchDownloadDroplet(e.currentTarget, 'youtube');
-                  return handleDownload();
+                  return handleDownload(false);
                 }}
                 icon={<Download />}
                 iconPosition="start"
@@ -222,6 +228,31 @@ export function YouTubeTab({
               >
                 Descargar {mode === 'video' ? 'Video MP4' : `Audio ${audioFormat.toUpperCase()}`}
               </GlassButton>
+
+              {mode === 'video' && (
+                <div className="rounded-2xl bg-purple-500/10 border border-purple-400/25 p-2.5 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-semibold text-purple-200 flex items-center gap-1.5">
+                      <Scissors className="w-3.5 h-3.5 text-purple-300 shrink-0" />
+                      <span>Editor Alune Studio</span>
+                    </p>
+                    <p className="text-[10px] text-slate-400 truncate">
+                      Descarga el video e impórtalo directo en una nueva sesión.
+                    </p>
+                  </div>
+                  <motion.button
+                    type="button"
+                    whileTap={buttonTap}
+                    onClick={(e) => {
+                      launchDownloadDroplet(e.currentTarget, 'youtube');
+                      return handleDownload(true);
+                    }}
+                    className="shrink-0 px-3 py-1.5 rounded-full bg-purple-500/30 hover:bg-purple-500/45 border border-purple-400/45 text-[11px] font-semibold text-white cursor-pointer transition"
+                  >
+                    Enviar a Alune
+                  </motion.button>
+                </div>
+              )}
 
               <GlassButton
                 material="tinted"

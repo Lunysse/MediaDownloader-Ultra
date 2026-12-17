@@ -299,6 +299,28 @@ export function OperaBrandIcon({ className = 'w-7 h-7', ...rest }: BrandIconProp
   );
 }
 
+/** Logo studio de Alune Editor (claqueta/timelines NLE estilo Premiere) */
+export function AluneBrandIcon({ className = 'w-5 h-5', ...rest }: BrandIconProps) {
+  const uid = useId().replace(/:/g, '');
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className={className} {...rest}>
+      <defs>
+        <linearGradient id={`alune-grad-${uid}`} x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#C084FC" />
+          <stop offset="55%" stopColor="#818CF8" />
+          <stop offset="100%" stopColor="#38BDF8" />
+        </linearGradient>
+      </defs>
+      <rect x="2.2" y="2.2" width="19.6" height="19.6" rx="5.5" fill="#130D2E" stroke={`url(#alune-grad-${uid})`} strokeWidth="1.7" />
+      {/* Play / Blade NLE */}
+      <path d="M9.1 7.6L16.2 12l-7.1 4.4V7.6z" fill={`url(#alune-grad-${uid})`} />
+      {/* Marcadores de pista timeline */}
+      <rect x="5" y="18.2" width="6.2" height="1.5" rx="0.75" fill="#38BDF8" opacity="0.9" />
+      <rect x="12.2" y="18.2" width="6.8" height="1.5" rx="0.75" fill="#A855F7" opacity="0.9" />
+    </svg>
+  );
+}
+
 /** Devuelve el componente de icono oficial correspondiente a cada pestaña */
 export function PlatformIcon({
   tab,
@@ -324,6 +346,8 @@ export function PlatformIcon({
       return <Globe className={className} strokeWidth={2} />;
     case 'gif':
       return <Sparkles className={className} strokeWidth={2} />;
+    case 'alune':
+      return <AluneBrandIcon className={className} />;
     case 'history':
       return <History className={className} strokeWidth={2} />;
     case 'roadmap':

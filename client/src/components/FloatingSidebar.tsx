@@ -40,6 +40,7 @@ const NAV_ITEMS: Array<{
   { id: 'instagram', label: 'Instagram' },
   { id: 'generic', label: 'Web Universal' },
   { id: 'gif', label: 'Video a GIF' },
+  { id: 'alune', label: 'Editor Alune' },
   { id: 'history', label: 'Historial' },
   { id: 'roadmap', label: 'Próximas Novedades' }
 ];
