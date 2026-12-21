@@ -1,8 +1,8 @@
 {
   "name": "mediadownloader-ultra",
-  "version": "5.7.0",
+  "version": "5.8.0",
   "private": true,
-  "description": "MediaDownloader Ultra v5.7: app de escritorio nativa y portable en Rust + Tauri v2 + React 19 + TypeScript",
+  "description": "MediaDownloader Ultra v5.8: app de escritorio nativa y portable en Rust + Tauri v2 + React 19 + TypeScript",
   "scripts": {
     "setup": "node scripts/setup.js",
     "dev:client": "npm --prefix client run dev",

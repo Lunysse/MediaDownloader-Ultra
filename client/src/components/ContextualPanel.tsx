@@ -20,8 +20,11 @@ interface ContextualPanelProps {
   history: HistoryItem[];
   config: AppConfig;
   snowEnabled: boolean;
+  animationsEnabled: boolean;
   onToggleSnow: () => void;
+  onToggleAnimations: () => void;
   onOpenInAlune?: (filePath: string, title?: string, sourcePlatform?: string) => void;
+  onSendToGif?: (filePath: string, title?: string) => void;
   onConfigUpdated: (cfg: AppConfig) => void;
   onDismissJob: (id: string) => void;
   onClearFinishedJobs: () => void;
@@ -53,8 +56,11 @@ export function ContextualPanel({
   history,
   config,
   snowEnabled,
+  animationsEnabled,
   onToggleSnow,
+  onToggleAnimations,
   onOpenInAlune,
+  onSendToGif,
   onConfigUpdated,
   onDismissJob,
   onClearFinishedJobs,
@@ -128,6 +134,7 @@ export function ContextualPanel({
         onDismiss={onDismissJob}
         onClearFinished={onClearFinishedJobs}
         onOpenInAlune={onOpenInAlune}
+        onSendToGif={onSendToGif}
         onNotify={onNotify}
       />
 
@@ -205,9 +212,26 @@ export function ContextualPanel({
           </div>
 
           <div className="flex items-center justify-between gap-2">
+            <div>
+              <span className="text-[11px] text-slate-300 font-medium block">Animaciones UI</span>
+              <span className="text-[9.5px] text-slate-500 block">
+                {animationsEnabled ? 'Efectos Liquid Glass activos' : 'Modo Rendimiento (CPU mínimo)'}
+              </span>
+            </div>
+            <Switch
+              checked={animationsEnabled}
+              onChange={() => onToggleAnimations()}
+              label=""
+              theme="dark"
+              color="#A855F7"
+              size="sm"
+            />
+          </div>
+
+          <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] text-slate-300 font-medium">Nieve navideña</span>
             <Switch
-              checked={snowEnabled}
+              checked={snowEnabled && animationsEnabled}
               onChange={() => onToggleSnow()}
               label=""
               theme="dark"

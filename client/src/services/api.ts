@@ -174,10 +174,11 @@ export const api = {
   },
 
   /**
-   * Transfiere video local como ArrayBuffer binario crudo por Tauri IPC (sin sobrecarga JSON en RAM).
+   * Transfiere video local como ArrayBuffer binario crudo o usa ruta local directa (0 copias RAM si viene de Alune/Descargas/Drop).
    */
   async convertVideoToGif(formData: FormData) {
     const file = formData.get('videoFile') as File | null;
+    const localFilePath = String(formData.get('localFilePath') || '').trim();
     const videoUrl = String(formData.get('videoUrl') || '').trim();
     const quality = String(formData.get('quality') || 'medium');
     const startTime = String(formData.get('startTime') || '00:00:00');
@@ -188,10 +189,11 @@ export const api = {
       'x-start-time': encodeURIComponent(startTime),
       'x-duration': encodeURIComponent(duration)
     };
+    if (localFilePath) headers['x-local-file-path'] = encodeURIComponent(localFilePath);
     if (videoUrl) headers['x-video-url'] = encodeURIComponent(videoUrl);
 
     let body: ArrayBuffer | Uint8Array = new Uint8Array(0);
-    if (file && file.size > 0) {
+    if (!localFilePath && file && file.size > 0) {
       headers['x-file-name'] = encodeURIComponent(file.name);
       body = await file.arrayBuffer();
     }
@@ -233,6 +235,12 @@ export const api = {
 
   pickVideoFile() {
     return invoke<{ success: boolean; selected: string | null }>('pick_video_file_cmd');
+  },
+
+  authorizeDroppedMedia(paths: string[]) {
+    return invoke<{ success: boolean; paths: string[]; rejected: number }>('authorize_dropped_media_cmd', {
+      paths
+    });
   },
 
   aluneProbeVideo(filePath: string) {

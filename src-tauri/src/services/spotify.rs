@@ -15,8 +15,8 @@ use crate::download_manager::DownloadManager;
 use crate::models::SpotifyTrack;
 use crate::security::verify_safe_media_bytes;
 use crate::services::ytdlp::{
-    configure_hidden_command, kill_child_tree, move_file_to_dir, parse_ytdlp_progress_line,
-    remove_dir_with_retry, TempStagingDir,
+    append_ytdlp_max_audio_args, configure_hidden_command, kill_child_tree, move_file_to_dir,
+    parse_ytdlp_progress_line, remove_dir_with_retry, TempStagingDir,
 };
 use crate::utils::{format_duration, sanitize_filename};
 
@@ -322,15 +322,11 @@ pub async fn download_spotify_track(
         "8".to_string(),
         "--newline".to_string(),
         "--no-exec".to_string(),
-        "-x".to_string(),
-        "--audio-format".to_string(),
-        audio_format.to_string(),
-        "--audio-quality".to_string(),
-        "0".to_string(),
         "--no-playlist".to_string(),
         "-o".to_string(),
         temp_audio.to_string_lossy().to_string(),
     ];
+    append_ytdlp_max_audio_args(&mut args, audio_format);
     if bins.has_local_ffmpeg {
         args.push("--ffmpeg-location".to_string());
         args.push(bins.bin_dir.to_string_lossy().to_string());

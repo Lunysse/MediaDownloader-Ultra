@@ -210,3 +210,38 @@
     animation: none;
   }
 }
+
+/* Modo Rendimiento ("Quitar animaciones"): desactiva backdrop-filter y animaciones GPU para CPU ~0% */
+.perf-minimal .liquid-surface,
+.perf-minimal .liquid-surface-hero,
+.perf-minimal .liquid-surface-accent,
+.perf-minimal .liquid-surface-subtle,
+.perf-minimal .sidebar-liquid,
+.perf-minimal [class*="backdrop-blur"] {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.perf-minimal .liquid-surface {
+  background: rgba(13, 19, 34, 0.94) !important;
+}
+
+.perf-minimal .liquid-surface-hero {
+  background: rgba(10, 14, 26, 0.97) !important;
+}
+
+.perf-minimal .liquid-surface-accent {
+  background: rgba(16, 22, 40, 0.96) !important;
+}
+
+.perf-minimal .sidebar-liquid {
+  background: rgba(11, 16, 30, 0.97) !important;
+}
+
+.perf-minimal *,
+.perf-minimal *::before,
+.perf-minimal *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+}

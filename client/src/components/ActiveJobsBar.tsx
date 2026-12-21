@@ -23,12 +23,14 @@ import {
   type DropletImpactDetail
 } from './motion/DownloadDropletOverlay';
 import { RollingNumber } from './motion/RollingNumber';
+import { isVideoPath, startSmartFileDrag } from '../utils/internalDrag';
 
 interface ActiveJobsBarProps {
   jobs: DownloadJob[];
   onDismiss: (id: string) => void;
   onClearFinished: () => void;
   onOpenInAlune?: (filePath: string, title?: string, sourcePlatform?: string) => void;
+  onSendToGif?: (filePath: string, title?: string) => void;
   onNotify: (msg: string, type?: 'info' | 'success' | 'error') => void;
 }
 
@@ -45,6 +47,7 @@ interface DraggableFileTileProps {
   cover?: string;
   title: string;
   onOpenFile: (path: string) => void;
+  onInternalDrop: (target: 'alune' | 'gif', filePath: string, fileName: string) => void;
   onNotify: (msg: string, type?: 'info' | 'success' | 'error') => void;
 }
 
@@ -53,6 +56,7 @@ function DraggableFileTile({
   cover,
   title,
   onOpenFile,
+  onInternalDrop,
   onNotify
 }: DraggableFileTileProps) {
   const [imgFailed, setImgFailed] = useState(false);
@@ -96,14 +100,26 @@ function DraggableFileTile({
         launched = true;
         cleanup();
         setDragging(true);
-        void api
-          .startFileDrag(filePath)
-          .catch((err) => {
-            onNotify(formatApiError(err, 'No se pudo arrastrar el archivo'), 'error');
-          })
-          .finally(() => {
+        startSmartFileDrag({
+          filePath,
+          fileName,
+          startX: ev.clientX,
+          startY: ev.clientY,
+          onInternalDrop: (target, fp, fn) => {
             setDragging(false);
-          });
+            onInternalDrop(target, fp, fn);
+          },
+          onLaunchNativeOleDrag: (fp) => {
+            void api
+              .startFileDrag(fp)
+              .catch((err) => {
+                onNotify(formatApiError(err, 'No se pudo arrastrar el archivo'), 'error');
+              })
+              .finally(() => {
+                setDragging(false);
+              });
+          }
+        });
       }
     };
 
@@ -219,6 +235,7 @@ export function ActiveJobsBar({
   onDismiss,
   onClearFinished,
   onOpenInAlune,
+  onSendToGif,
   onNotify
 }: ActiveJobsBarProps) {
   const [ripplePulse, setRipplePulse] = useState<{ id: number; color: string; glow: string } | null>(
@@ -497,6 +514,17 @@ export function ActiveJobsBar({
                             cover={job.cover}
                             title={job.title}
                             onOpenFile={handlePlaySystem}
+                            onInternalDrop={(target, fp, fn) => {
+                              if (!isVideoPath(fp)) {
+                                onNotify('Solo los archivos de video pueden importarse a Alune Studio o GIF.', 'info');
+                                return;
+                              }
+                              if (target === 'alune') {
+                                onOpenInAlune?.(fp, job.title || fn, job.platform);
+                              } else if (target === 'gif') {
+                                onSendToGif?.(fp, job.title || fn);
+                              }
+                            }}
                             onNotify={onNotify}
                           />
                         )}

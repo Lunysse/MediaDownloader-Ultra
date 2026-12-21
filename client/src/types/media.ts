@@ -64,8 +64,8 @@ export type PlatformKey =
   | 'gif'
   | 'alune';
 
-export type AluneOperation = 'trim' | 'mute' | 'split' | 'audio_only';
-export type AluneVideoFormat = 'mp4' | 'mkv' | 'mov' | 'webm';
+export type AluneOperation = 'trim' | 'mute' | 'split' | 'audio_only' | 'gif';
+export type AluneVideoFormat = 'mp4' | 'mkv' | 'mov' | 'webm' | 'avi';
 export type AluneQualityPreset = 'copy' | 'high' | 'medium' | 'light';
 export type AluneFpsOption = 'original' | '60' | '30' | '24';
 

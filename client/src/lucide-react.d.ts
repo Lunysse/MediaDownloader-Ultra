@@ -9,6 +9,7 @@ declare module 'lucide-react' {
   export const Activity: LucideIcon;
   export const AlertTriangle: LucideIcon;
   export const Archive: LucideIcon;
+  export const ArrowLeft: LucideIcon;
   export const ArrowUpRight: LucideIcon;
   export const BarChart3: LucideIcon;
   export const Camera: LucideIcon;
@@ -39,10 +40,13 @@ declare module 'lucide-react' {
   export const Link2: LucideIcon;
   export const Loader2: LucideIcon;
   export const LogOut: LucideIcon;
+  export const Maximize2: LucideIcon;
   export const MessageSquarePlus: LucideIcon;
+  export const Minimize2: LucideIcon;
   export const Music: LucideIcon;
   export const Music2: LucideIcon;
   export const Pause: LucideIcon;
+  export const PanelRight: LucideIcon;
   export const Play: LucideIcon;
   export const Plus: LucideIcon;
   export const RefreshCw: LucideIcon;
@@ -59,6 +63,7 @@ declare module 'lucide-react' {
   export const Sparkles: LucideIcon;
   export const Square: LucideIcon;
   export const Trash2: LucideIcon;
+  export const Unlink: LucideIcon;
   export const Upload: LucideIcon;
   export const UserCheck: LucideIcon;
   export const Volume2: LucideIcon;

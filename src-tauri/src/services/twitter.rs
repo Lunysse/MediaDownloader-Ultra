@@ -19,8 +19,9 @@ use crate::models::{TwitterSession, TwitterSessionPublic};
 use crate::security::{validate_url, verify_safe_media_bytes};
 use crate::services::gif::{convert_video_to_gif, GifOptions};
 use crate::services::ytdlp::{
-    configure_hidden_command, extract_heights, inspect_ytdlp_json, kill_child_tree,
-    move_file_to_dir, remove_dir_with_retry, run_ytdlp_download, TempStagingDir, YtDlpDownloadOpts,
+    configure_hidden_command, extract_heights, ffmpeg_audio_codec_args, inspect_ytdlp_json,
+    kill_child_tree, move_file_to_dir, remove_dir_with_retry, run_ytdlp_download, TempStagingDir,
+    YtDlpDownloadOpts,
 };
 use crate::utils::{build_quality_tiers, format_duration, sanitize_filename};
 
@@ -1041,21 +1042,10 @@ async fn download_direct_twitter_mp4(
         let staged_audio = staging.path.join(format!("{safe_base}.{audio_format}"));
         let mut ff = Command::new(&bins.ffmpeg_cmd);
         configure_hidden_command(&mut ff);
-        ff.args(["-y", "-i"]).arg(&staged_mp4).args(["-vn"]);
-        match audio_format {
-            "m4a" => {
-                ff.args(["-c:a", "aac", "-b:a", "256k"]);
-            }
-            "flac" => {
-                ff.args(["-c:a", "flac"]);
-            }
-            "wav" => {
-                ff.args(["-c:a", "pcm_s16le"]);
-            }
-            _ => {
-                ff.args(["-c:a", "libmp3lame", "-b:a", "320k"]);
-            }
-        }
+        ff.args(["-y", "-i"])
+            .arg(&staged_mp4)
+            .arg("-vn")
+            .args(ffmpeg_audio_codec_args(audio_format));
         ff.arg(&staged_audio)
             .stdout(Stdio::null())
             .stderr(Stdio::null());

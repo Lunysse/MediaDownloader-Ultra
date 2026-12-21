@@ -397,6 +397,68 @@ impl Drop for TempStagingDir {
     }
 }
 
+/// Devuelve los argumentos de códec FFmpeg para máxima calidad de audio (CBR 320 kbps / Lossless).
+pub fn ffmpeg_audio_codec_args(audio_format: &str) -> Vec<String> {
+    match audio_format.trim().to_lowercase().as_str() {
+        "flac" => vec!["-c:a".into(), "flac".into()],
+        "wav" => vec!["-c:a".into(), "pcm_s16le".into()],
+        "m4a" => vec![
+            "-c:a".into(),
+            "aac".into(),
+            "-b:a".into(),
+            "320k".into(),
+            "-ar".into(),
+            "48000".into(),
+        ],
+        _ => vec![
+            "-c:a".into(),
+            "libmp3lame".into(),
+            "-b:a".into(),
+            "320k".into(),
+            "-ar".into(),
+            "48000".into(),
+        ],
+    }
+}
+
+/// Agrega flags de yt-dlp para extraer siempre la pista de mayor calidad en 320 kbps CBR real (o lossless).
+pub fn append_ytdlp_max_audio_args(args: &mut Vec<String>, audio_format: &str) {
+    let fmt = match audio_format.trim().to_lowercase().as_str() {
+        "flac" => "flac",
+        "wav" => "wav",
+        "m4a" => "m4a",
+        _ => "mp3",
+    };
+    args.extend([
+        "-f".into(),
+        "bestaudio/best".into(),
+        "-x".into(),
+        "--audio-format".into(),
+        fmt.into(),
+    ]);
+    match fmt {
+        "mp3" => {
+            args.extend([
+                "--audio-quality".into(),
+                "320K".into(),
+                "--postprocessor-args".into(),
+                "ExtractAudio+ffmpeg_o:-c:a libmp3lame -b:a 320k -ar 48000".into(),
+            ]);
+        }
+        "m4a" => {
+            args.extend([
+                "--audio-quality".into(),
+                "320K".into(),
+                "--postprocessor-args".into(),
+                "ExtractAudio+ffmpeg_o:-c:a aac -b:a 320k -ar 48000".into(),
+            ]);
+        }
+        _ => {
+            args.extend(["--audio-quality".into(), "0".into()]);
+        }
+    }
+}
+
 /// Mueve un archivo terminado a `dest_dir`, evitando colisiones y soportando unidades distintas (C: <-> D:).
 pub fn move_file_to_dir(src: &Path, dest_dir: &Path) -> Result<PathBuf, String> {
     let _ = std::fs::create_dir_all(dest_dir);
@@ -683,13 +745,7 @@ pub async fn run_ytdlp_download(
     }
 
     if opts.mode == "audio" {
-        args.extend([
-            "-x".into(),
-            "--audio-format".into(),
-            opts.audio_format.clone(),
-            "--audio-quality".into(),
-            "0".into(),
-        ]);
+        append_ytdlp_max_audio_args(&mut args, &opts.audio_format);
         if opts.embed_thumbnail {
             if opts.audio_format != "wav" {
                 args.push("--embed-thumbnail".into());
@@ -958,5 +1014,19 @@ mod tests {
         assert_eq!(p3.speed, "4.12MiB/s");
         assert_eq!(p3.eta, "00:02");
         assert_eq!(p3.frag.as_deref(), Some("14/24"));
+    }
+
+    #[test]
+    fn test_max_audio_args_uses_cbr_320k_and_lossless_presets() {
+        let mut mp3_args = Vec::new();
+        append_ytdlp_max_audio_args(&mut mp3_args, "mp3");
+        assert!(mp3_args.windows(2).any(|w| w == ["--audio-quality", "320K"]));
+        assert!(mp3_args.iter().any(|a| a.contains("-b:a 320k")));
+        assert!(mp3_args.windows(2).any(|w| w == ["-f", "bestaudio/best"]));
+
+        let mut flac_args = Vec::new();
+        append_ytdlp_max_audio_args(&mut flac_args, "flac");
+        assert!(flac_args.windows(2).any(|w| w == ["--audio-format", "flac"]));
+        assert!(flac_args.windows(2).any(|w| w == ["--audio-quality", "0"]));
     }
 }

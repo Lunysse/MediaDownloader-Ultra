@@ -1,17 +1,19 @@
 use std::path::PathBuf;
+use std::process::Stdio;
 use std::sync::Arc;
 
 use chrono::Utc;
 use reqwest::Client;
 use serde_json::{json, Value};
+use tokio::process::Command;
 use tokio::sync::watch;
 
 use crate::config::BinaryPaths;
 use crate::download_manager::DownloadManager;
 use crate::services::ytdlp::{
-    extract_heights, inspect_ytdlp_json, move_file_to_dir, remove_dir_with_retry,
-    run_ytdlp_download, stream_direct_http_to_file, DirectStreamOpts, TempStagingDir,
-    YtDlpDownloadOpts,
+    configure_hidden_command, extract_heights, ffmpeg_audio_codec_args, inspect_ytdlp_json,
+    kill_child_tree, move_file_to_dir, remove_dir_with_retry, run_ytdlp_download,
+    stream_direct_http_to_file, DirectStreamOpts, TempStagingDir, YtDlpDownloadOpts,
 };
 use crate::utils::{build_quality_tiers, decode_html_entities, format_duration, sanitize_filename};
 
@@ -131,44 +133,90 @@ pub async fn download_tiktok(
         direct_media_url,
         output_dir,
     } = opts;
-    // Si viene direct_media_url de tikwm y el modo es video, streaming nativo en Rust con progreso en vivo y cancelación
-    if mode == "video" {
-        if let Some(direct) = direct_media_url.filter(|u| !u.is_empty()) {
-            let staging = TempStagingDir::new(&dm.config.temp_dir, job_id);
-            let clean = sanitize_filename(&title, "TikTok", 90);
-            let staged_out = staging
-                .path
-                .join(format!("{clean}_{}.mp4", Utc::now().timestamp_millis()));
-            match stream_direct_http_to_file(
-                client,
-                DirectStreamOpts {
-                    url: &direct,
-                    user_agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-                    referer: Some("https://www.tiktok.com/"),
-                    dest_path: &staged_out,
-                    max_bytes: MAX_DIRECT_TIKTOK_BYTES,
-                    allow_image: false,
-                    label: "TikTok HD",
-                    max_percent: 98.0,
-                },
-                &dm,
-                job_id,
-                &mut cancel_rx,
-            )
-            .await
-            {
-                Ok(_) => {
-                    let final_path = move_file_to_dir(&staged_out, &output_dir)?;
+    // Si viene direct_media_url de tikwm: descarga directa HD para video o extracción CBR 320 kbps con FFmpeg para audio
+    if let Some(direct) = direct_media_url.filter(|u| !u.is_empty()) {
+        let staging = TempStagingDir::new(&dm.config.temp_dir, job_id);
+        let clean = sanitize_filename(&title, "TikTok", 90);
+        let stamp = Utc::now().timestamp_millis();
+        let staged_video = staging.path.join(format!("{clean}_{stamp}.mp4"));
+        let max_pct = if mode == "audio" { 75.0 } else { 98.0 };
+        let label = if mode == "audio" { "TikTok Audio Master" } else { "TikTok HD" };
+
+        match stream_direct_http_to_file(
+            client,
+            DirectStreamOpts {
+                url: &direct,
+                user_agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+                referer: Some("https://www.tiktok.com/"),
+                dest_path: &staged_video,
+                max_bytes: MAX_DIRECT_TIKTOK_BYTES,
+                allow_image: false,
+                label,
+                max_percent: max_pct,
+            },
+            &dm,
+            job_id,
+            &mut cancel_rx,
+        )
+        .await
+        {
+            Ok(_) if mode != "audio" => {
+                let final_path = move_file_to_dir(&staged_video, &output_dir)?;
+                remove_dir_with_retry(&staging.path).await;
+                return Ok(final_path);
+            }
+            Ok(_) => {
+                let ext = match audio_format.trim().to_lowercase().as_str() {
+                    "m4a" => "m4a",
+                    "flac" => "flac",
+                    "wav" => "wav",
+                    _ => "mp3",
+                };
+                dm.update_job(job_id, |j| {
+                    j.status = "processing".to_string();
+                    j.percent = 82.0;
+                    j.message = Some(format!(
+                        "Extrayendo audio {} máxima calidad (FFmpeg)...",
+                        ext.to_uppercase()
+                    ));
+                });
+                let staged_audio = staging.path.join(format!("{clean}_{stamp}.{ext}"));
+                let mut ff = Command::new(&bins.ffmpeg_cmd);
+                configure_hidden_command(&mut ff);
+                ff.args(["-y", "-i"])
+                    .arg(&staged_video)
+                    .arg("-vn")
+                    .args(ffmpeg_audio_codec_args(ext))
+                    .arg(&staged_audio)
+                    .stdout(Stdio::null())
+                    .stderr(Stdio::null());
+
+                let mut child = ff
+                    .spawn()
+                    .map_err(|e| format!("Error iniciando FFmpeg para audio de TikTok: {e}"))?;
+
+                let ok = tokio::select! {
+                    _ = cancel_rx.changed() => {
+                        kill_child_tree(&mut child).await;
+                        remove_dir_with_retry(&staging.path).await;
+                        return Err("Descarga cancelada por el usuario.".to_string());
+                    }
+                    st = child.wait() => st.map(|s| s.success()).unwrap_or(false)
+                };
+
+                if ok && staged_audio.exists() {
+                    let final_path = move_file_to_dir(&staged_audio, &output_dir)?;
                     remove_dir_with_retry(&staging.path).await;
                     return Ok(final_path);
                 }
-                Err(e) if e.contains("cancelada") || e.contains("seguridad") || e.contains("límite") => {
-                    remove_dir_with_retry(&staging.path).await;
-                    return Err(e);
-                }
-                Err(_) => {
-                    remove_dir_with_retry(&staging.path).await;
-                }
+                remove_dir_with_retry(&staging.path).await;
+            }
+            Err(e) if e.contains("cancelada") || e.contains("seguridad") || e.contains("límite") => {
+                remove_dir_with_retry(&staging.path).await;
+                return Err(e);
+            }
+            Err(_) => {
+                remove_dir_with_retry(&staging.path).await;
             }
         }
     }

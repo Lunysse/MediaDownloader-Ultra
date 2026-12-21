@@ -1,4 +1,4 @@
-Nuevo Editor Alune Studio estilo Premiere Pro en Rust + FFmpeg: recorta videos, quita audio, separa pistas de audio y video, y elige formato (MP4/MKV/MOV/WEBM), calidad y FPS con bajo consumo de CPU/RAM
-Soporte multi-sesión en Alune Studio: abre e importa múltiples videos en pestañas independientes (solo la sesión activa decodifica vista previa), con atajos de teclado (Espacio, I, O) y carpeta independiente
-Botones «Enviar a Alune» integrados en YouTube, TikTok, X, Facebook, Web Universal y Video a GIF (y en Actividad en Vivo e Historial) para editar descargas al instante
-Modo Copia Directa Rust sin pérdida en recortes del mismo formato y progreso en vivo por FFmpeg -progress con cancelación instantánea
+Audio a 320 kbps CBR reales en TikTok (y YouTube, Spotify, X, Facebook y Alune en MP3/M4A + lossless FLAC/WAV sin recompresión)
+Editor Alune Studio a pantalla completa con transición fluida estilo Premiere Pro, acciones directas en timeline (Cortar Ya, Quitar Audio Ya, Separar Ya, GIF Ya, clic en A1 para silenciar), y todos los contenedores (MP4, MKV, MOV, WEBM, AVI, GIF)
+Drag & Drop dual real: arrastra videos desde Windows Explorer o desde las miniaturas de Actividad en Vivo directo a Editor Alune o Video a GIF sin consumir RAM extra
+Optimización profunda de CPU y RAM (auroras sin blur filter GPU, nieve 30 FPS con caché y carga lazy por pestañas) + nuevo interruptor «Animaciones UI» para Modo Rendimiento casi 0% CPU en reposo

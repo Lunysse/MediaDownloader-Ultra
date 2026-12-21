@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
-import { Clock, Sparkles } from 'lucide-react';
+import { Loader2, Sparkles } from 'lucide-react';
+import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { AdminInboxModal } from './components/AdminInboxModal';
 import { ContextualPanel } from './components/ContextualPanel';
 import { FloatingSidebar } from './components/FloatingSidebar';
+import { HeaderClock } from './components/HeaderClock';
 import { SuggestionsModal } from './components/SuggestionsModal';
 import { UpdateModal } from './components/UpdateModal';
 import { WindowTitlebar } from './components/WindowTitlebar';
@@ -13,22 +15,45 @@ import { CinematicSplash } from './components/motion/CinematicSplash';
 import { DownloadDropletOverlay } from './components/motion/DownloadDropletOverlay';
 import { InteractiveAuroraBg } from './components/motion/InteractiveAuroraBg';
 import { SantaHat, SnowflakeSvg } from './components/seasonal/ChristmasAccents';
-import { AluneEditorTab } from './components/tabs/AluneEditorTab';
-import { FacebookTab } from './components/tabs/FacebookTab';
-import { GenericWebTab } from './components/tabs/GenericWebTab';
-import { GifConverterTab } from './components/tabs/GifConverterTab';
-import { HistoryTab } from './components/tabs/HistoryTab';
-import { InstagramTab } from './components/tabs/InstagramTab';
-import { SpotifyTab } from './components/tabs/SpotifyTab';
-import { TikTokTab } from './components/tabs/TikTokTab';
-import { TwitterTab } from './components/tabs/TwitterTab';
-import { UpcomingUpdatesTab } from './components/tabs/UpcomingUpdatesTab';
-import { YouTubeTab } from './components/tabs/YouTubeTab';
 import { motionTokens, pageTransitionVariants } from './design/motionTokens';
 import { buildThemeVars } from './design/platformTheme';
 import { useDownloadSocket } from './hooks/useDownloadSocket';
 import { api, formatApiError } from './services/api';
 import type { AluneSession, TabId, ToastItem, UpdateCheckResult } from './types/media';
+
+const YouTubeTab = lazy(() =>
+  import('./components/tabs/YouTubeTab').then((m) => ({ default: m.YouTubeTab }))
+);
+const TikTokTab = lazy(() =>
+  import('./components/tabs/TikTokTab').then((m) => ({ default: m.TikTokTab }))
+);
+const SpotifyTab = lazy(() =>
+  import('./components/tabs/SpotifyTab').then((m) => ({ default: m.SpotifyTab }))
+);
+const TwitterTab = lazy(() =>
+  import('./components/tabs/TwitterTab').then((m) => ({ default: m.TwitterTab }))
+);
+const FacebookTab = lazy(() =>
+  import('./components/tabs/FacebookTab').then((m) => ({ default: m.FacebookTab }))
+);
+const InstagramTab = lazy(() =>
+  import('./components/tabs/InstagramTab').then((m) => ({ default: m.InstagramTab }))
+);
+const GenericWebTab = lazy(() =>
+  import('./components/tabs/GenericWebTab').then((m) => ({ default: m.GenericWebTab }))
+);
+const GifConverterTab = lazy(() =>
+  import('./components/tabs/GifConverterTab').then((m) => ({ default: m.GifConverterTab }))
+);
+const AluneEditorTab = lazy(() =>
+  import('./components/tabs/AluneEditorTab').then((m) => ({ default: m.AluneEditorTab }))
+);
+const HistoryTab = lazy(() =>
+  import('./components/tabs/HistoryTab').then((m) => ({ default: m.HistoryTab }))
+);
+const UpcomingUpdatesTab = lazy(() =>
+  import('./components/tabs/UpcomingUpdatesTab').then((m) => ({ default: m.UpcomingUpdatesTab }))
+);
 
 const PAGE_HEADINGS: Record<TabId, { lead: string; italic: string; subtitle: string }> = {
   youtube: {
@@ -98,11 +123,30 @@ export function App() {
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [splashRevealing, setSplashRevealing] = useState(false);
   const [splashDone, setSplashDone] = useState(false);
-  const [snowEnabled, setSnowEnabled] = useState(true);
-  const [clock, setClock] = useState({ time: '--:--', date: '' });
+  const [animationsEnabled, setAnimationsEnabled] = useState<boolean>(() => {
+    try {
+      const saved = window.localStorage.getItem('alune_ui_animations');
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
+  const [snowEnabled, setSnowEnabled] = useState<boolean>(() => {
+    try {
+      const saved = window.localStorage.getItem('alune_ui_snow');
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
+  const [aluneFullscreen, setAluneFullscreen] = useState(true);
+  const [externalDragActive, setExternalDragActive] = useState(false);
+  const [externalGifFile, setExternalGifFile] = useState<{ path: string; name: string } | null>(null);
   const [aluneSessions, setAluneSessions] = useState<AluneSession[]>([]);
   const [activeAluneSessionId, setActiveAluneSessionId] = useState<string | null>(null);
   const aluneQueueRef = useRef<Map<string, { title?: string; sourcePlatform?: string }>>(new Map());
+  const activeTabRef = useRef<TabId>(activeTab);
+  activeTabRef.current = activeTab;
 
   const {
     connected,
@@ -287,34 +331,112 @@ export function App() {
     return () => window.clearTimeout(timer);
   }, [runUpdateCheck]);
 
-  useEffect(() => {
-    const tick = () => {
-      const now = new Date();
-      setClock({
-        time: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        date: now.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })
-      });
-    };
-    tick();
-    const id = window.setInterval(tick, 10000);
-    return () => window.clearInterval(id);
+  const handleToggleAnimations = useCallback(() => {
+    setAnimationsEnabled((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem('alune_ui_animations', String(next));
+      } catch {
+        // Ignorar si localStorage no está disponible
+      }
+      if (!next) setSplashDone(true);
+      return next;
+    });
   }, []);
 
+  const handleToggleSnow = useCallback(() => {
+    setSnowEnabled((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem('alune_ui_snow', String(next));
+      } catch {
+        // Ignorar
+      }
+      return next;
+    });
+  }, []);
+
+  const handleSendToGif = useCallback(
+    (filePath: string, title?: string) => {
+      const rawName = filePath.replace(/\\/g, '/').split('/').pop() || title || 'video.mp4';
+      setExternalGifFile({ path: filePath, name: rawName });
+      setActiveTab('gif');
+      notify(`Video cargado en Estudio GIF: ${rawName}`, 'success');
+    },
+    [notify]
+  );
+
+  // Escucha nativa Tauri v2 para arrastrar archivos desde Windows Explorer hacia Alune o GIF
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('__TAURI_INTERNALS__' in window)) return;
+    let unlisten: (() => void) | undefined;
+    let active = true;
+
+    getCurrentWebview()
+      .onDragDropEvent((event) => {
+        if (!active) return;
+        const payload = event.payload;
+        if (payload.type === 'enter' || payload.type === 'over') {
+          setExternalDragActive(true);
+        } else if (payload.type === 'leave') {
+          setExternalDragActive(false);
+        } else if (payload.type === 'drop') {
+          setExternalDragActive(false);
+          const droppedPaths = payload.paths || [];
+          if (droppedPaths.length === 0) return;
+
+          api
+            .authorizeDroppedMedia(droppedPaths)
+            .then((res) => {
+              const valid = res.paths || [];
+              if (valid.length === 0) return;
+              if (activeTabRef.current === 'gif') {
+                handleSendToGif(valid[0]);
+              } else {
+                valid.forEach((fp) => openInAluneSession(fp));
+                notify(
+                  valid.length === 1
+                    ? 'Video importado en nueva sesión de Alune Studio.'
+                    : `${valid.length} videos importados en sesiones de Alune Studio.`,
+                  'success'
+                );
+              }
+            })
+            .catch((err) => {
+              notify(formatApiError(err, 'Archivo no permitido al soltar'), 'error');
+            });
+        }
+      })
+      .then((fn) => {
+        if (active) unlisten = fn;
+        else fn();
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+      unlisten?.();
+    };
+  }, [handleSendToGif, notify, openInAluneSession]);
+
   const heading = PAGE_HEADINGS[activeTab];
+  const isAluneFullscreen = activeTab === 'alune' && aluneFullscreen;
 
   return (
-    <MotionConfig reducedMotion="user">
+    <MotionConfig reducedMotion={animationsEnabled ? 'user' : 'always'}>
       <div
         style={buildThemeVars(activeTab)}
-        className="min-h-screen w-full bg-[#060912] text-[#F4F7FB] relative overflow-x-hidden"
+        className={`min-h-screen w-full bg-[#060912] text-[#F4F7FB] relative overflow-x-hidden ${
+          !animationsEnabled ? 'perf-minimal' : ''
+        }`}
       >
-        {/* Barra superior sin costuras + controles Liquid Glass WebGL2 neón */}
+        {/* Barra superior sin costuras */}
         <WindowTitlebar appVersion={appVersion} showBrand={splashRevealing || splashDone} />
 
-        {/* Animación de gota de agua Liquid Glass hacia Actividad en Vivo */}
-        <DownloadDropletOverlay />
+        {/* Animación de gota de agua solo si las animaciones están activas */}
+        {animationsEnabled && <DownloadDropletOverlay />}
 
-        {!splashDone && (
+        {animationsEnabled && !splashDone && (
           <CinematicSplash
             appVersion={appVersion}
             onRevealStart={handleSplashReveal}
@@ -322,20 +444,30 @@ export function App() {
           />
         )}
 
-        {/* Revelado circular expansivo sobre Dark Liquid Glass + Aurora reactiva al mouse */}
         <motion.div
-          initial={{ clipPath: 'circle(0% at 3% 3%)' }}
+          initial={animationsEnabled ? { clipPath: 'circle(0% at 3% 3%)' } : false}
           animate={{
-            clipPath: splashRevealing || splashDone ? 'circle(150% at 3% 3%)' : 'circle(0% at 3% 3%)'
+            clipPath:
+              !animationsEnabled || splashRevealing || splashDone
+                ? 'circle(150% at 3% 3%)'
+                : 'circle(0% at 3% 3%)'
           }}
-          transition={{ duration: motionTokens.duration.cinematic, ease: motionTokens.easing.cinematic }}
-          style={splashDone ? { clipPath: 'none' } : undefined}
+          transition={
+            animationsEnabled
+              ? { duration: motionTokens.duration.cinematic, ease: motionTokens.easing.cinematic }
+              : { duration: 0 }
+          }
+          style={!animationsEnabled || splashDone ? { clipPath: 'none' } : undefined}
           className="min-h-screen w-full relative"
         >
-          {/* Fondo difuminado interactivo con orbe 1:1 + nieve navideña estilo Antigravity */}
-          <InteractiveAuroraBg activeTab={activeTab} snowEnabled={snowEnabled} />
+          {/* Fondo optimizado GPU + nieve 30 FPS con Toggle de Animaciones */}
+          <InteractiveAuroraBg
+            activeTab={activeTab}
+            snowEnabled={snowEnabled}
+            animationsEnabled={animationsEnabled}
+          />
 
-          {/* Zona 1: Sidebar cápsula flotante Liquid Glass */}
+          {/* Zona 1: Sidebar cápsula flotante */}
           <FloatingSidebar
             activeTab={activeTab}
             historyCount={history.length}
@@ -343,8 +475,8 @@ export function App() {
             appVersion={appVersion}
             updateInfo={updateInfo}
             checkingUpdate={checkingUpdate}
-            snowEnabled={snowEnabled}
-            onToggleSnow={() => setSnowEnabled((v) => !v)}
+            snowEnabled={snowEnabled && animationsEnabled}
+            onToggleSnow={handleToggleSnow}
             onSelect={setActiveTab}
             onCheckUpdates={() => void runUpdateCheck(false)}
             onOpenUpdateModal={() => setUpdateModalOpen(true)}
@@ -352,205 +484,231 @@ export function App() {
             onUnlockAdmin={() => setAdminOpen(true)}
           />
 
-          {/* Zonas 2 y 3: Espacio principal Bento Grid + Panel contextual */}
-          <div className="relative z-10 md:pl-[92px] px-4 sm:px-6 pt-14 pb-24 md:pb-12 max-w-[1520px] mx-auto">
-            <header className="flex flex-wrap items-end justify-between gap-3 mb-5">
-              <div>
-                <div className="flex flex-wrap items-center gap-2 mb-1">
-                  <span
-                    className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold tracking-wide border"
-                    style={{
-                      backgroundColor: 'var(--brand-soft)',
-                      borderColor: 'var(--brand-border)',
-                      color: 'var(--brand)'
-                    }}
-                  >
-                    v{appVersion}
-                  </span>
-                  {snowEnabled && (
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-sky-400/15 border border-sky-300/30 text-sky-200 inline-flex items-center gap-1">
-                      <SnowflakeSvg className="w-3 h-3 text-sky-300" />
-                      <span>Edición Navidad</span>
-                    </span>
-                  )}
-                  <span className="text-[11px] font-medium text-slate-400">
-                    Lunysse Liquid Glass • Rust Nativo
-                  </span>
-                </div>
-                <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white leading-tight flex items-center gap-2.5">
-                  <span
-                    className="w-9 h-9 rounded-2xl flex items-center justify-center border shrink-0 transition-all"
-                    style={{
-                      backgroundColor: 'var(--brand-soft)',
-                      borderColor: 'var(--brand-border)',
-                      color: 'var(--brand)',
-                      boxShadow: '0 0 18px var(--brand-glow)'
-                    }}
-                  >
-                    <PlatformIcon tab={activeTab} className="w-[18px] h-[18px]" />
-                  </span>
-                  <span>
-                    {heading.lead}{' '}
+          {/* Zonas 2 y 3: Expansión fluida a Pantalla Completa en Alune Studio */}
+          <div
+            className={`relative z-10 md:pl-[92px] px-4 sm:px-6 transition-all duration-300 ${
+              isAluneFullscreen
+                ? 'pt-12 pb-6 max-w-none'
+                : 'pt-14 pb-24 md:pb-12 max-w-[1520px] mx-auto'
+            }`}
+          >
+            {!isAluneFullscreen && (
+              <header className="flex flex-wrap items-end justify-between gap-3 mb-5">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2 mb-1">
                     <span
-                      className="font-editorial text-[1.16em] bg-clip-text text-transparent"
-                      style={{ backgroundImage: 'var(--brand-gradient)' }}
+                      className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold tracking-wide border"
+                      style={{
+                        backgroundColor: 'var(--brand-soft)',
+                        borderColor: 'var(--brand-border)',
+                        color: 'var(--brand)'
+                      }}
                     >
-                      {heading.italic}
+                      v{appVersion}
                     </span>
-                  </span>
-                  {snowEnabled && (
-                    <SantaHat className="w-6 h-6 -mt-2 rotate-[14deg] drop-shadow-[0_4px_10px_rgba(0,0,0,0.6)] shrink-0" />
-                  )}
-                </h1>
-                <p className="text-xs sm:text-[13px] text-slate-400 mt-0.5">{heading.subtitle}</p>
-              </div>
-
-              <div className="flex items-center gap-2">
-                {updateInfo?.available && (
-                  <button
-                    type="button"
-                    onClick={() => setUpdateModalOpen(true)}
-                    className="px-3.5 py-1.5 rounded-full brand-btn text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer"
-                  >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>Nueva v{updateInfo.latestVersion}</span>
-                  </button>
-                )}
-                <div className="px-3.5 py-1.5 rounded-full liquid-surface-subtle text-xs text-slate-200 font-medium flex items-center gap-2 tabular-nums">
-                  <Clock className="w-3.5 h-3.5" style={{ color: 'var(--brand)' }} />
-                  <span className="font-semibold text-white">{clock.time}</span>
-                  <span className="text-slate-600">•</span>
-                  <span className="text-slate-400 capitalize">{clock.date}</span>
+                    {snowEnabled && animationsEnabled && (
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-sky-400/15 border border-sky-300/30 text-sky-200 inline-flex items-center gap-1">
+                        <SnowflakeSvg className="w-3 h-3 text-sky-300" />
+                        <span>Edición Navidad</span>
+                      </span>
+                    )}
+                    <span className="text-[11px] font-medium text-slate-400">
+                      {animationsEnabled
+                        ? 'Lunysse Liquid Glass • Rust Nativo'
+                        : 'Modo Rendimiento • Rust Nativo'}
+                    </span>
+                  </div>
+                  <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white leading-tight flex items-center gap-2.5">
+                    <span
+                      className="w-9 h-9 rounded-2xl flex items-center justify-center border shrink-0 transition-all"
+                      style={{
+                        backgroundColor: 'var(--brand-soft)',
+                        borderColor: 'var(--brand-border)',
+                        color: 'var(--brand)',
+                        boxShadow: '0 0 18px var(--brand-glow)'
+                      }}
+                    >
+                      <PlatformIcon tab={activeTab} className="w-[18px] h-[18px]" />
+                    </span>
+                    <span>
+                      {heading.lead}{' '}
+                      <span
+                        className="font-editorial text-[1.16em] bg-clip-text text-transparent"
+                        style={{ backgroundImage: 'var(--brand-gradient)' }}
+                      >
+                        {heading.italic}
+                      </span>
+                    </span>
+                    {snowEnabled && animationsEnabled && (
+                      <SantaHat className="w-6 h-6 -mt-2 rotate-[14deg] drop-shadow-[0_4px_10px_rgba(0,0,0,0.6)] shrink-0" />
+                    )}
+                  </h1>
+                  <p className="text-xs sm:text-[13px] text-slate-400 mt-0.5">{heading.subtitle}</p>
                 </div>
-              </div>
-            </header>
+
+                <div className="flex items-center gap-2">
+                  {updateInfo?.available && (
+                    <button
+                      type="button"
+                      onClick={() => setUpdateModalOpen(true)}
+                      className="px-3.5 py-1.5 rounded-full brand-btn text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>Nueva v{updateInfo.latestVersion}</span>
+                    </button>
+                  )}
+                  <HeaderClock />
+                </div>
+              </header>
+            )}
 
             <div className="flex flex-col xl:flex-row items-start gap-5">
               <main className="w-full flex-1 min-w-0">
-                <AnimatePresence mode="wait">
-                  <motion.div
-                    key={activeTab}
-                    variants={pageTransitionVariants}
-                    initial="initial"
-                    animate="animate"
-                    exit="exit"
-                  >
-                    {activeTab === 'youtube' && (
-                      <YouTubeTab
-                        config={config}
-                        initialUrl={pendingUrl?.tab === 'youtube' ? pendingUrl.url : ''}
-                        onSwitchPlatform={handleSwitchPlatform}
-                        onQueueJobToAlune={queueJobToAlune}
-                        onConfigUpdated={setConfig}
-                        onNotify={notify}
-                      />
-                    )}
-                    {activeTab === 'tiktok' && (
-                      <TikTokTab
-                        config={config}
-                        initialUrl={pendingUrl?.tab === 'tiktok' ? pendingUrl.url : ''}
-                        onSwitchPlatform={handleSwitchPlatform}
-                        onQueueJobToAlune={queueJobToAlune}
-                        onConfigUpdated={setConfig}
-                        onNotify={notify}
-                      />
-                    )}
-                    {activeTab === 'spotify' && (
-                      <SpotifyTab
-                        config={config}
-                        initialUrl={pendingUrl?.tab === 'spotify' ? pendingUrl.url : ''}
-                        onSwitchPlatform={handleSwitchPlatform}
-                        onConfigUpdated={setConfig}
-                        onNotify={notify}
-                      />
-                    )}
-                    {activeTab === 'twitter' && (
-                      <TwitterTab
-                        config={config}
-                        initialUrl={pendingUrl?.tab === 'twitter' ? pendingUrl.url : ''}
-                        onSwitchPlatform={handleSwitchPlatform}
-                        onQueueJobToAlune={queueJobToAlune}
-                        onConfigUpdated={setConfig}
-                        onNotify={notify}
-                      />
-                    )}
-                    {activeTab === 'facebook' && (
-                      <FacebookTab
-                        config={config}
-                        initialUrl={pendingUrl?.tab === 'facebook' ? pendingUrl.url : ''}
-                        onSwitchPlatform={handleSwitchPlatform}
-                        onQueueJobToAlune={queueJobToAlune}
-                        onConfigUpdated={setConfig}
-                        onNotify={notify}
-                      />
-                    )}
-                    {activeTab === 'instagram' && (
-                      <InstagramTab
-                        config={config}
-                        initialUrl={pendingUrl?.tab === 'instagram' ? pendingUrl.url : ''}
-                        onSwitchPlatform={handleSwitchPlatform}
-                        onConfigUpdated={setConfig}
-                        onNotify={notify}
-                      />
-                    )}
-                    {activeTab === 'generic' && (
-                      <GenericWebTab
-                        config={config}
-                        onQueueJobToAlune={queueJobToAlune}
-                        onConfigUpdated={setConfig}
-                        onNotify={notify}
-                      />
-                    )}
-                    {activeTab === 'gif' && (
-                      <GifConverterTab
-                        config={config}
-                        onQueueJobToAlune={queueJobToAlune}
-                        onOpenInAlune={openInAluneSession}
-                        onConfigUpdated={setConfig}
-                        onNotify={notify}
-                      />
-                    )}
-                    {activeTab === 'alune' && (
-                      <AluneEditorTab
-                        config={config}
-                        history={history}
-                        sessions={aluneSessions}
-                        activeSessionId={activeAluneSessionId}
-                        onSelectSession={setActiveAluneSessionId}
-                        onCloseSession={closeAluneSession}
-                        onUpdateSession={updateAluneSession}
-                        onOpenFileInSession={openInAluneSession}
-                        onConfigUpdated={setConfig}
-                        onNotify={notify}
-                      />
-                    )}
-                    {activeTab === 'history' && (
-                      <HistoryTab
-                        history={history}
-                        config={config}
-                        onOpenInAlune={openInAluneSession}
-                        onConfigUpdated={setConfig}
-                        onNotify={notify}
-                      />
-                    )}
-                    {activeTab === 'roadmap' && <UpcomingUpdatesTab />}
-                  </motion.div>
-                </AnimatePresence>
+                <Suspense
+                  fallback={
+                    <div className="rounded-3xl liquid-surface p-12 flex items-center justify-center gap-2.5 text-xs text-slate-300">
+                      <Loader2 className="w-4 h-4 animate-spin" style={{ color: 'var(--brand)' }} />
+                      <span>Cargando módulo...</span>
+                    </div>
+                  }
+                >
+                  <AnimatePresence mode="wait">
+                    <motion.div
+                      key={activeTab}
+                      variants={pageTransitionVariants}
+                      initial="initial"
+                      animate="animate"
+                      exit="exit"
+                    >
+                      {activeTab === 'youtube' && (
+                        <YouTubeTab
+                          config={config}
+                          initialUrl={pendingUrl?.tab === 'youtube' ? pendingUrl.url : ''}
+                          onSwitchPlatform={handleSwitchPlatform}
+                          onQueueJobToAlune={queueJobToAlune}
+                          onConfigUpdated={setConfig}
+                          onNotify={notify}
+                        />
+                      )}
+                      {activeTab === 'tiktok' && (
+                        <TikTokTab
+                          config={config}
+                          initialUrl={pendingUrl?.tab === 'tiktok' ? pendingUrl.url : ''}
+                          onSwitchPlatform={handleSwitchPlatform}
+                          onQueueJobToAlune={queueJobToAlune}
+                          onConfigUpdated={setConfig}
+                          onNotify={notify}
+                        />
+                      )}
+                      {activeTab === 'spotify' && (
+                        <SpotifyTab
+                          config={config}
+                          initialUrl={pendingUrl?.tab === 'spotify' ? pendingUrl.url : ''}
+                          onSwitchPlatform={handleSwitchPlatform}
+                          onConfigUpdated={setConfig}
+                          onNotify={notify}
+                        />
+                      )}
+                      {activeTab === 'twitter' && (
+                        <TwitterTab
+                          config={config}
+                          initialUrl={pendingUrl?.tab === 'twitter' ? pendingUrl.url : ''}
+                          onSwitchPlatform={handleSwitchPlatform}
+                          onQueueJobToAlune={queueJobToAlune}
+                          onConfigUpdated={setConfig}
+                          onNotify={notify}
+                        />
+                      )}
+                      {activeTab === 'facebook' && (
+                        <FacebookTab
+                          config={config}
+                          initialUrl={pendingUrl?.tab === 'facebook' ? pendingUrl.url : ''}
+                          onSwitchPlatform={handleSwitchPlatform}
+                          onQueueJobToAlune={queueJobToAlune}
+                          onConfigUpdated={setConfig}
+                          onNotify={notify}
+                        />
+                      )}
+                      {activeTab === 'instagram' && (
+                        <InstagramTab
+                          config={config}
+                          initialUrl={pendingUrl?.tab === 'instagram' ? pendingUrl.url : ''}
+                          onSwitchPlatform={handleSwitchPlatform}
+                          onConfigUpdated={setConfig}
+                          onNotify={notify}
+                        />
+                      )}
+                      {activeTab === 'generic' && (
+                        <GenericWebTab
+                          config={config}
+                          onQueueJobToAlune={queueJobToAlune}
+                          onConfigUpdated={setConfig}
+                          onNotify={notify}
+                        />
+                      )}
+                      {activeTab === 'gif' && (
+                        <GifConverterTab
+                          config={config}
+                          externalFile={externalGifFile}
+                          externalDragActive={externalDragActive}
+                          onClearExternalFile={() => setExternalGifFile(null)}
+                          onQueueJobToAlune={queueJobToAlune}
+                          onOpenInAlune={openInAluneSession}
+                          onConfigUpdated={setConfig}
+                          onNotify={notify}
+                        />
+                      )}
+                      {activeTab === 'alune' && (
+                        <AluneEditorTab
+                          config={config}
+                          history={history}
+                          sessions={aluneSessions}
+                          activeSessionId={activeAluneSessionId}
+                          fullscreenStudio={aluneFullscreen}
+                          externalDragActive={externalDragActive}
+                          onToggleFullscreenStudio={() => setAluneFullscreen((v) => !v)}
+                          onExitStudio={() => setActiveTab('youtube')}
+                          onSelectSession={setActiveAluneSessionId}
+                          onCloseSession={closeAluneSession}
+                          onUpdateSession={updateAluneSession}
+                          onOpenFileInSession={openInAluneSession}
+                          onConfigUpdated={setConfig}
+                          onNotify={notify}
+                        />
+                      )}
+                      {activeTab === 'history' && (
+                        <HistoryTab
+                          history={history}
+                          config={config}
+                          onOpenInAlune={openInAluneSession}
+                          onConfigUpdated={setConfig}
+                          onNotify={notify}
+                        />
+                      )}
+                      {activeTab === 'roadmap' && <UpcomingUpdatesTab />}
+                    </motion.div>
+                  </AnimatePresence>
+                </Suspense>
               </main>
 
-              <ContextualPanel
-                jobs={jobs}
-                history={history}
-                config={config}
-                snowEnabled={snowEnabled}
-                onToggleSnow={() => setSnowEnabled((v) => !v)}
-                onOpenInAlune={openInAluneSession}
-                onConfigUpdated={setConfig}
-                onDismissJob={dismissJob}
-                onClearFinishedJobs={clearFinishedJobs}
-                onOpenHistory={setActiveTab}
-                onNotify={notify}
-              />
+              {!isAluneFullscreen && (
+                <ContextualPanel
+                  jobs={jobs}
+                  history={history}
+                  config={config}
+                  snowEnabled={snowEnabled}
+                  animationsEnabled={animationsEnabled}
+                  onToggleSnow={handleToggleSnow}
+                  onToggleAnimations={handleToggleAnimations}
+                  onOpenInAlune={openInAluneSession}
+                  onSendToGif={handleSendToGif}
+                  onConfigUpdated={setConfig}
+                  onDismissJob={dismissJob}
+                  onClearFinishedJobs={clearFinishedJobs}
+                  onOpenHistory={setActiveTab}
+                  onNotify={notify}
+                />
+              )}
             </div>
           </div>
 

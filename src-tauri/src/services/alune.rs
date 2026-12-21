@@ -11,9 +11,10 @@ use tokio::sync::watch;
 
 use crate::config::BinaryPaths;
 use crate::download_manager::DownloadManager;
+use crate::services::gif::{convert_video_to_gif, GifOptions};
 use crate::services::ytdlp::{
-    configure_hidden_command, kill_child_tree, move_file_to_dir, remove_dir_with_retry,
-    TempStagingDir,
+    configure_hidden_command, ffmpeg_audio_codec_args, kill_child_tree, move_file_to_dir,
+    remove_dir_with_retry, TempStagingDir,
 };
 use crate::utils::sanitize_filename;
 
@@ -60,6 +61,18 @@ pub fn format_ffmpeg_sec(sec: f64) -> String {
     format!("{clamped:.3}")
 }
 
+pub fn format_hms_sec(sec: f64) -> String {
+    let total = if sec.is_finite() && sec > 0.0 {
+        sec.floor() as u64
+    } else {
+        0
+    };
+    let h = total / 3600;
+    let m = (total % 3600) / 60;
+    let s = total % 60;
+    format!("{h:02}:{m:02}:{s:02}")
+}
+
 pub fn normalize_video_format(raw: &str, input_path: &Path) -> &'static str {
     let lower = raw.trim().to_lowercase();
     match lower.as_str() {
@@ -67,6 +80,7 @@ pub fn normalize_video_format(raw: &str, input_path: &Path) -> &'static str {
         "mkv" => "mkv",
         "mov" => "mov",
         "webm" => "webm",
+        "avi" => "avi",
         "source" | "original" => match input_path
             .extension()
             .and_then(|e| e.to_str())
@@ -76,6 +90,7 @@ pub fn normalize_video_format(raw: &str, input_path: &Path) -> &'static str {
             Some("mkv") => "mkv",
             Some("mov") => "mov",
             Some("webm") => "webm",
+            Some("avi") => "avi",
             _ => "mp4",
         },
         _ => "mp4",
@@ -342,7 +357,7 @@ pub fn build_video_export_args(
                 "1".to_string(),
             ]);
             if !strip_audio {
-                args.extend(["-c:a".to_string(), "libopus".to_string(), "-b:a".to_string(), "160k".to_string()]);
+                args.extend(["-c:a".to_string(), "libopus".to_string(), "-b:a".to_string(), "192k".to_string()]);
             }
         } else {
             args.extend([
@@ -356,7 +371,25 @@ pub fn build_video_export_args(
                 "yuv420p".to_string(),
             ]);
             if !strip_audio {
-                args.extend(["-c:a".to_string(), "aac".to_string(), "-b:a".to_string(), "192k".to_string()]);
+                if target_ext == "avi" {
+                    args.extend([
+                        "-c:a".to_string(),
+                        "libmp3lame".to_string(),
+                        "-b:a".to_string(),
+                        "320k".to_string(),
+                        "-ar".to_string(),
+                        "48000".to_string(),
+                    ]);
+                } else {
+                    args.extend([
+                        "-c:a".to_string(),
+                        "aac".to_string(),
+                        "-b:a".to_string(),
+                        "320k".to_string(),
+                        "-ar".to_string(),
+                        "48000".to_string(),
+                    ]);
+                }
             }
         }
     }
@@ -396,12 +429,7 @@ pub fn build_audio_extract_args(
         "0:a:0".to_string(),
     ];
 
-    match audio_ext {
-        "flac" => args.extend(["-c:a".to_string(), "flac".to_string()]),
-        "wav" => args.extend(["-c:a".to_string(), "pcm_s16le".to_string()]),
-        "m4a" => args.extend(["-c:a".to_string(), "aac".to_string(), "-b:a".to_string(), "256k".to_string()]),
-        _ => args.extend(["-c:a".to_string(), "libmp3lame".to_string(), "-b:a".to_string(), "320k".to_string()]),
-    }
+    args.extend(ffmpeg_audio_codec_args(audio_ext));
 
     args.extend([
         "-threads".to_string(),
@@ -542,6 +570,35 @@ pub async fn run_alune_export(
     let staging = TempStagingDir::new(&dm.config.temp_dir, job_id);
 
     let result = match op.as_str() {
+        "gif" => {
+            let gif_quality = match opts.quality.trim().to_lowercase().as_str() {
+                "high" | "copy" | "original" => "high",
+                "light" => "light",
+                _ => "medium",
+            };
+            let gif_dur = clip_duration.round().clamp(1.0, 60.0) as u32;
+            convert_video_to_gif(
+                bins,
+                GifOptions {
+                    input_path: opts.input_path.clone(),
+                    output_dir: opts.output_dir.clone(),
+                    quality: gif_quality.to_string(),
+                    start_time: format_hms_sec(opts.start_sec),
+                    duration: gif_dur,
+                    base_name: opts.title.clone(),
+                },
+                dm,
+                job_id,
+                cancel_rx,
+            )
+            .await
+            .map(|final_gif| AluneExportOutput {
+                primary_path: final_gif,
+                secondary_audio_path: None,
+                video_ext: "gif".to_string(),
+                audio_ext,
+            })
+        }
         "audio_only" => {
             let staged_audio = staging.path.join(format!("{clean_base}_audio_{ts}.{audio_ext}"));
             let args = build_audio_extract_args(&opts, &audio_ext, &staged_audio)?;
@@ -748,5 +805,18 @@ mod tests {
         assert_eq!(parse_fps_fraction("30000/1001"), Some(29.97));
         assert_eq!(parse_fps_fraction("60/1"), Some(60.0));
         assert_eq!(parse_fps_fraction("0/0"), None);
+    }
+
+    #[test]
+    fn test_avi_and_max_320k_audio_presets() {
+        let opts_avi = sample_opts("high", "30", "trim");
+        let args = build_video_export_args(&opts_avi, "avi", Path::new("C:/tmp/out.avi"), false).unwrap();
+        assert!(args.windows(2).any(|w| w == ["-c:a", "libmp3lame"]));
+        assert!(args.windows(2).any(|w| w == ["-b:a", "320k"]));
+
+        let args_m4a = build_audio_extract_args(&opts_avi, "m4a", Path::new("C:/tmp/out.m4a")).unwrap();
+        assert!(args_m4a.windows(2).any(|w| w == ["-c:a", "aac"]));
+        assert!(args_m4a.windows(2).any(|w| w == ["-b:a", "320k"]));
+        assert_eq!(format_hms_sec(65.9), "00:01:05");
     }
 }

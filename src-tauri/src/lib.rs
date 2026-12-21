@@ -219,6 +219,7 @@ pub fn run() {
             commands::update_platform_dir_cmd,
             commands::pick_folder_cmd,
             commands::pick_video_file_cmd,
+            commands::authorize_dropped_media_cmd,
             commands::alune_probe_video_cmd,
             commands::alune_export_cmd,
             commands::open_folder,

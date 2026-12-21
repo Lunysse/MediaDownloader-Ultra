@@ -1939,7 +1939,7 @@ dependencies = [
 
 [[package]]
 name = "mediadownloader-ultra"
-version = "5.7.0"
+version = "5.8.0"
 dependencies = [
  "base64 0.22.1",
  "chrono",

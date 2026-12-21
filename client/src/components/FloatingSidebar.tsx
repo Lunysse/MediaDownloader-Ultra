@@ -137,7 +137,10 @@ export function FloatingSidebar({
                   onClick={() => onSelect(item.id)}
                   aria-label={item.label}
                   aria-current={active ? 'page' : undefined}
-                  className="relative w-10 h-10 rounded-full flex items-center justify-center transition-all cursor-pointer"
+                  data-internal-drop-target={
+                    item.id === 'alune' || item.id === 'gif' ? item.id : undefined
+                  }
+                  className="relative w-10 h-10 rounded-full flex items-center justify-center transition-all cursor-pointer data-[internal-drag-over=true]:ring-2 data-[internal-drag-over=true]:ring-purple-400 data-[internal-drag-over=true]:scale-115 data-[internal-drag-over=true]:bg-purple-500/25"
                   style={{
                     color: active
                       ? itemTheme.textOnAccent
@@ -188,7 +191,7 @@ export function FloatingSidebar({
                   )}
                   {item.id === 'roadmap' && !active && (
                     <span
-                      className="absolute bottom-1.5 right-1.5 w-1.5 h-1.5 rounded-full z-10 animate-pulse"
+                      className="absolute bottom-1.5 right-1.5 w-1.5 h-1.5 rounded-full z-10"
                       style={{ backgroundColor: itemTheme.primary, boxShadow: `0 0 8px ${itemTheme.primary}` }}
                     />
                   )}

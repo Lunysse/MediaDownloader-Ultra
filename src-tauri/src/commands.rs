@@ -852,36 +852,51 @@ pub fn convert_video_to_gif_cmd(
 ) -> Result<Value, String> {
     let headers = req.headers();
     let mut uploaded_path: Option<PathBuf> = None;
+    let mut local_source_path: Option<PathBuf> = None;
     let mut title = decode_header_val(headers, "x-title").unwrap_or_else(|| "Animacion_GIF".to_string());
 
-    if let tauri::ipc::InvokeBody::Raw(bytes) = req.body() {
-        if !bytes.is_empty() {
-            if bytes.len() > MAX_GIF_UPLOAD_BYTES {
-                return Err("El archivo de video excede el límite permitido de 250 MB.".to_string());
-            }
-            if let Some(reason) = is_dangerous_magic_bytes(bytes) {
-                return Err(format!("Archivo bloqueado por seguridad anti-malware: {reason}."));
-            }
-            let orig = decode_header_val(headers, "x-file-name").unwrap_or_else(|| "upload.mp4".to_string());
-            let raw_ext = Path::new(&orig)
-                .extension()
-                .map(|e| e.to_string_lossy().to_lowercase())
-                .unwrap_or_else(|| "mp4".to_string());
-            if !SAFE_UPLOAD_VIDEO_EXTENSIONS.contains(&raw_ext.as_str()) {
-                return Err(format!(
-                    "Extensión de video '.{raw_ext}' no permitida para conversión a GIF."
-                ));
-            }
-            if let Some(stem) = Path::new(&orig).file_stem() {
+    if let Some(raw_local) = decode_header_val(headers, "x-local-file-path") {
+        let resolved = authorize_local_path(&state, &raw_local)
+            .ok_or_else(|| "Acceso denegado: el archivo de video está fuera de rutas autorizadas.".to_string())?;
+        verify_safe_media_file(&resolved, false, false)?;
+        if title == "Animacion_GIF" {
+            if let Some(stem) = resolved.file_stem() {
                 title = stem.to_string_lossy().to_string();
             }
-            let _ = fs::create_dir_all(&state.config.upload_temp_dir);
-            let dest = state
-                .config
-                .upload_temp_dir
-                .join(format!("upload_{}.{}", Utc::now().timestamp_millis(), raw_ext));
-            fs::write(&dest, bytes).map_err(|e| format!("Error guardando video temporal: {e}"))?;
-            uploaded_path = Some(dest);
+        }
+        local_source_path = Some(resolved);
+    }
+
+    if local_source_path.is_none() {
+        if let tauri::ipc::InvokeBody::Raw(bytes) = req.body() {
+            if !bytes.is_empty() {
+                if bytes.len() > MAX_GIF_UPLOAD_BYTES {
+                    return Err("El archivo de video excede el límite permitido de 250 MB.".to_string());
+                }
+                if let Some(reason) = is_dangerous_magic_bytes(bytes) {
+                    return Err(format!("Archivo bloqueado por seguridad anti-malware: {reason}."));
+                }
+                let orig = decode_header_val(headers, "x-file-name").unwrap_or_else(|| "upload.mp4".to_string());
+                let raw_ext = Path::new(&orig)
+                    .extension()
+                    .map(|e| e.to_string_lossy().to_lowercase())
+                    .unwrap_or_else(|| "mp4".to_string());
+                if !SAFE_UPLOAD_VIDEO_EXTENSIONS.contains(&raw_ext.as_str()) {
+                    return Err(format!(
+                        "Extensión de video '.{raw_ext}' no permitida para conversión a GIF."
+                    ));
+                }
+                if let Some(stem) = Path::new(&orig).file_stem() {
+                    title = stem.to_string_lossy().to_string();
+                }
+                let _ = fs::create_dir_all(&state.config.upload_temp_dir);
+                let dest = state
+                    .config
+                    .upload_temp_dir
+                    .join(format!("upload_{}.{}", Utc::now().timestamp_millis(), raw_ext));
+                fs::write(&dest, bytes).map_err(|e| format!("Error guardando video temporal: {e}"))?;
+                uploaded_path = Some(dest);
+            }
         }
     }
 
@@ -890,8 +905,8 @@ pub fn convert_video_to_gif_cmd(
         None => None,
     };
 
-    if uploaded_path.is_none() && video_url.is_none() {
-        return Err("Debes subir un archivo de video o ingresar una URL.".to_string());
+    if local_source_path.is_none() && uploaded_path.is_none() && video_url.is_none() {
+        return Err("Debes arrastrar un video, subir un archivo o ingresar una URL.".to_string());
     }
 
     let quality = decode_header_val(headers, "x-quality").unwrap_or_else(|| "medium".to_string());
@@ -916,8 +931,11 @@ pub fn convert_video_to_gif_cmd(
     let job_id = job.id.clone();
     let dm = state.dm.clone();
     let bins = state.config.binary_paths();
+    let delete_source_after = uploaded_path.is_some() || (local_source_path.is_none() && video_url.is_some());
     tauri::async_runtime::spawn(async move {
-        let src_res = if let Some(p) = uploaded_path {
+        let src_res = if let Some(p) = local_source_path {
+            Ok(p)
+        } else if let Some(p) = uploaded_path {
             Ok(p)
         } else if let Some(u) = video_url {
             run_ytdlp_download(
@@ -958,7 +976,9 @@ pub fn convert_video_to_gif_cmd(
                     cancel_rx,
                 )
                 .await;
-                let _ = fs::remove_file(&src);
+                if delete_source_after {
+                    let _ = fs::remove_file(&src);
+                }
                 gif
             }
             Err(e) => Err(e),
@@ -1168,6 +1188,39 @@ pub async fn pick_video_file_cmd(state: State<'_, AppState>) -> Result<Value, St
 }
 
 #[tauri::command]
+pub fn authorize_dropped_media_cmd(
+    state: State<'_, AppState>,
+    paths: Vec<String>,
+) -> Result<Value, String> {
+    let mut authorized = Vec::new();
+    let mut rejected = 0usize;
+
+    for raw in paths.into_iter().take(24) {
+        let p = PathBuf::from(raw.trim());
+        let ext_ok = p
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| SAFE_UPLOAD_VIDEO_EXTENSIONS.contains(&e.to_lowercase().as_str()))
+            .unwrap_or(false);
+
+        if ext_ok && p.is_file() && verify_safe_media_file(&p, false, false).is_ok() {
+            if let Ok(mut guard) = state.authorized_editor_files.write() {
+                guard.insert(p.clone());
+            }
+            authorized.push(p.to_string_lossy().to_string());
+        } else {
+            rejected += 1;
+        }
+    }
+
+    if authorized.is_empty() && rejected > 0 {
+        return Err("Solo se permiten archivos de video válidos y seguros (.mp4, .mkv, .mov, .webm, .avi).".to_string());
+    }
+
+    Ok(json!({ "success": true, "paths": authorized, "rejected": rejected }))
+}
+
+#[tauri::command]
 pub async fn alune_probe_video_cmd(
     state: State<'_, AppState>,
     file_path: String,
@@ -1214,9 +1267,12 @@ pub fn alune_export_cmd(
         "mute" => "mute",
         "split" => "split",
         "audio_only" => "audio",
+        "gif" => "gif",
         _ => "trim",
     };
-    let display_fmt = if operation == "audio_only" {
+    let display_fmt = if operation == "gif" {
+        "gif".to_string()
+    } else if operation == "audio_only" {
         audio_format.clone()
     } else {
         video_format.clone()

@@ -1,6 +1,6 @@
 ﻿================================================================================
          TÉRMINOS Y CONDICIONES DE USO Y ACUERDO DE LICENCIA (EULA)
-                   MediaDownloader Ultra 5.7 — Lunysse
+                   MediaDownloader Ultra 5.8 — Lunysse
 ================================================================================
 
 Por favor, lee detenidamente estos Términos y Condiciones antes de instalar o
@@ -111,5 +111,5 @@ El Autor se reserva el derecho de actualizar estos Términos y Condiciones en
 futuras versiones del Software.
 
 --------------------------------------------------------------------------------
-Última actualización: Diciembre 2026 — MediaDownloader Ultra 5.7.0 (Lunysse)
+Última actualización: Diciembre 2026 — MediaDownloader Ultra 5.8.0 (Lunysse)
 ================================================================================
