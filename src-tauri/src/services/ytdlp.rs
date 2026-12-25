@@ -81,10 +81,8 @@ pub async fn inspect_ytdlp_json(
 
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
-        return Err(format!(
-            "yt-dlp no pudo analizar el enlace: {}",
-            stderr.trim().chars().take(240).collect::<String>()
-        ));
+        let lines: Vec<String> = stderr.lines().map(|l| l.to_string()).collect();
+        return Err(format_ytdlp_error(output.status.code(), &lines, true));
     }
 
     serde_json::from_slice(&output.stdout)
@@ -697,6 +695,91 @@ pub async fn stream_direct_http_to_file(
     Ok((content_type, header_bytes))
 }
 
+/// Extrae la línea más relevante de `stderr` de yt-dlp (priorizando `ERROR:`) y trunca de forma segura.
+pub fn summarize_ytdlp_stderr(lines: &[String]) -> Option<String> {
+    let error_line = lines
+        .iter()
+        .rev()
+        .map(|l| l.trim())
+        .find(|l| l.starts_with("ERROR:"));
+
+    let chosen = error_line.or_else(|| {
+        lines
+            .iter()
+            .rev()
+            .map(|l| l.trim())
+            .find(|l| !l.is_empty() && !l.starts_with("[debug]"))
+    })?;
+
+    // Acortar colas de documentación/wiki para mantener el mensaje legible en UI
+    let trimmed = chosen
+        .split(" Use --cookies-from-browser")
+        .next()
+        .unwrap_or(chosen)
+        .split(" See  https://github.com/yt-dlp/")
+        .next()
+        .unwrap_or(chosen)
+        .trim();
+
+    let snippet: String = trimmed.chars().take(260).collect();
+    if snippet.is_empty() {
+        None
+    } else {
+        Some(snippet)
+    }
+}
+
+/// Convierte la salida de error de `yt-dlp` en un mensaje claro en español para la UI.
+pub fn format_ytdlp_error(code: Option<i32>, stderr_lines: &[String], is_inspect: bool) -> String {
+    let summary = summarize_ytdlp_stderr(stderr_lines);
+    let combined_lower = stderr_lines.join("\n").to_lowercase();
+
+    let prefix = if is_inspect {
+        "yt-dlp no pudo analizar el enlace"
+    } else {
+        "yt-dlp no pudo completar la descarga"
+    };
+
+    if combined_lower.contains("sign in to confirm")
+        || combined_lower.contains("login_required")
+    {
+        return format!(
+            "{prefix}: YouTube está solicitando verificación de sesión o limitando temporalmente esta red/IP (no se trata de un fallo de la app). Intenta nuevamente más tarde o cambia de red."
+        );
+    }
+    if combined_lower.contains("http error 429") || combined_lower.contains("too many requests") {
+        return format!(
+            "{prefix}: YouTube respondió HTTP 429 (demasiadas solicitudes en tu red/IP). Espera unos minutos e intenta de nuevo."
+        );
+    }
+    if combined_lower.contains("http error 403") {
+        return format!(
+            "{prefix}: el servidor respondió HTTP 403 (acceso denegado). Prueba pulsar «Actualizar motor yt-dlp» e intentar nuevamente."
+        );
+    }
+    if combined_lower.contains("requested format is not available") {
+        return format!(
+            "{prefix}: la calidad o formato solicitado no está disponible para este enlace. Selecciona otra calidad o pulsa «Actualizar motor yt-dlp»."
+        );
+    }
+    if combined_lower.contains("private video")
+        || combined_lower.contains("members-only")
+        || combined_lower.contains("subscriber_only")
+    {
+        return format!(
+            "{prefix}: el video es privado o exclusivo para miembros."
+        );
+    }
+    if combined_lower.contains("video unavailable") {
+        return format!("{prefix}: el video no está disponible o fue eliminado.");
+    }
+
+    match summary {
+        Some(msg) => format!("{prefix}: {msg}"),
+        None => format!("yt-dlp finalizó con código {code:?}"),
+    }
+}
+
 pub async fn run_ytdlp_download(
     bins: &BinaryPaths,
     opts: YtDlpDownloadOpts,
@@ -792,6 +875,24 @@ pub async fn run_ytdlp_download(
     });
 
     let stdout = child.stdout.take().ok_or("No se pudo leer stdout de yt-dlp")?;
+    let stderr = child.stderr.take();
+    let stderr_task = tokio::spawn(async move {
+        let mut collected: Vec<String> = Vec::new();
+        if let Some(err_pipe) = stderr {
+            let mut err_reader = BufReader::new(err_pipe).lines();
+            while let Ok(Some(line)) = err_reader.next_line().await {
+                if line.trim_start().starts_with("ERROR:") {
+                    collected.push(line);
+                } else {
+                    if collected.len() >= 40 {
+                        collected.remove(0);
+                    }
+                    collected.push(line);
+                }
+            }
+        }
+        collected
+    });
     let mut reader = BufReader::new(stdout).lines();
 
     let dest_re = Regex::new(r"(?i)\[(?:download|Merger|ExtractAudio)\]\s+(?:Destination:|Merging formats into)\s+(.+)").unwrap();
@@ -804,6 +905,7 @@ pub async fn run_ytdlp_download(
             _ = cancel_rx.changed() => {
                 if *cancel_rx.borrow() {
                     kill_child_tree(&mut child).await;
+                    stderr_task.abort();
                     remove_dir_with_retry(&staging.path).await;
                     return Err("Descarga cancelada por el usuario.".to_string());
                 }
@@ -888,9 +990,15 @@ pub async fn run_ytdlp_download(
         return Err("Descarga cancelada por el usuario.".to_string());
     }
 
+    let stderr_lines = timeout(Duration::from_secs(3), stderr_task)
+        .await
+        .ok()
+        .and_then(|r| r.ok())
+        .unwrap_or_default();
+
     if !status.success() {
         remove_dir_with_retry(&staging.path).await;
-        return Err(format!("yt-dlp finalizó con código {:?}", status.code()));
+        return Err(format_ytdlp_error(status.code(), &stderr_lines, false));
     }
 
     let staged_file = detected_path
@@ -1028,5 +1136,35 @@ mod tests {
         append_ytdlp_max_audio_args(&mut flac_args, "flac");
         assert!(flac_args.windows(2).any(|w| w == ["--audio-format", "flac"]));
         assert!(flac_args.windows(2).any(|w| w == ["--audio-quality", "0"]));
+    }
+
+    #[test]
+    fn test_format_ytdlp_error_and_stderr_summary() {
+        let bot_lines = vec![
+            "WARNING: [youtube] jNQXAC9IVRw: Unable to download webpage: HTTP Error 429: Too Many Requests".to_string(),
+            "ERROR: [youtube] jNQXAC9IVRw: Sign in to confirm you're not a bot. Use --cookies-from-browser or --cookies for the authentication.".to_string(),
+        ];
+        let bot_msg = format_ytdlp_error(Some(1), &bot_lines, false);
+        assert!(bot_msg.contains("verificación de sesión"));
+        assert!(!bot_msg.contains("código Some(1)"));
+
+        let fmt_lines = vec![
+            "WARNING: something".to_string(),
+            "ERROR: [youtube] abc: Requested format is not available.".to_string(),
+        ];
+        let fmt_msg = format_ytdlp_error(Some(1), &fmt_lines, false);
+        assert!(fmt_msg.contains("Actualizar motor yt-dlp"));
+
+        let generic_lines = vec![
+            "WARNING: noisy warning".to_string(),
+            "ERROR: custom extraction failure See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ".to_string(),
+        ];
+        assert_eq!(
+            summarize_ytdlp_stderr(&generic_lines).as_deref(),
+            Some("ERROR: custom extraction failure")
+        );
+
+        let empty: Vec<String> = Vec::new();
+        assert!(format_ytdlp_error(Some(2), &empty, false).contains("Some(2)"));
     }
 }

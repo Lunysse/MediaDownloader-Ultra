@@ -470,6 +470,39 @@ fn parse_ytdlp_sha256_for_asset(sums_body: &str, asset_name: &str) -> Option<Str
     None
 }
 
+fn parse_ytdlp_tag_from_url(url: &str) -> Option<String> {
+    let trimmed = url.trim();
+    if let Some(rest) = trimmed.split("/releases/tag/").nth(1) {
+        let tag = rest.split(['/', '?', '#']).next().unwrap_or("").trim();
+        if !tag.is_empty() && tag.to_lowercase() != "latest" {
+            return Some(tag.to_string());
+        }
+    }
+    if let Some(rest) = trimmed.split("/download/").nth(1) {
+        let tag = rest.split(['/', '?', '#']).next().unwrap_or("").trim();
+        if !tag.is_empty() && tag.to_lowercase() != "latest" {
+            return Some(tag.to_string());
+        }
+    }
+    None
+}
+
+async fn resolve_latest_ytdlp_tag() -> Option<String> {
+    let no_redirect = Client::builder()
+        .redirect(Policy::none())
+        .timeout(std::time::Duration::from_secs(10))
+        .build()
+        .ok()?;
+    let resp = no_redirect
+        .head("https://github.com/yt-dlp/yt-dlp/releases/latest")
+        .header("User-Agent", format!("MediaDownloaderUltra/{}", current_app_version()))
+        .send()
+        .await
+        .ok()?;
+    let loc = resp.headers().get("location").and_then(|v| v.to_str().ok())?;
+    parse_ytdlp_tag_from_url(loc)
+}
+
 async fn read_ytdlp_version(cmd_path: &str) -> String {
     let mut cmd = tokio::process::Command::new(cmd_path);
     configure_hidden_command(&mut cmd);
@@ -516,13 +549,10 @@ pub async fn update_ytdlp_binary(
     }
 
     let final_sums_url = sums_resp.url().to_string();
-    let latest_tag = final_sums_url
-        .split("/download/")
-        .nth(1)
-        .and_then(|rest| rest.split('/').next())
-        .unwrap_or("")
-        .trim()
-        .to_string();
+    let latest_tag = match resolve_latest_ytdlp_tag().await {
+        Some(tag) => tag,
+        None => parse_ytdlp_tag_from_url(&final_sums_url).unwrap_or_default(),
+    };
 
     let sums_text = sums_resp
         .text()
@@ -719,5 +749,21 @@ f973cf90e309cf23962d0eeb5ba3c4ce49b5626a324be313ab873915e8f6b62c  yt-dlp.exe
             Some("f973cf90e309cf23962d0eeb5ba3c4ce49b5626a324be313ab873915e8f6b62c".to_string())
         );
         assert_eq!(parse_ytdlp_sha256_for_asset(sample, "missing.exe"), None);
+    }
+
+    #[test]
+    fn test_parse_ytdlp_tag_from_url() {
+        assert_eq!(
+            parse_ytdlp_tag_from_url("https://github.com/yt-dlp/yt-dlp/releases/tag/2026.12.12"),
+            Some("2026.12.12".to_string())
+        );
+        assert_eq!(
+            parse_ytdlp_tag_from_url("https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/SHA2-256SUMS"),
+            Some("2026.12.12".to_string())
+        );
+        assert_eq!(
+            parse_ytdlp_tag_from_url("https://release-assets.githubusercontent.com/github-production-release-asset/307260205/abc?jwt=xyz"),
+            None
+        );
     }
 }

@@ -15,8 +15,8 @@ use crate::download_manager::DownloadManager;
 use crate::models::SpotifyTrack;
 use crate::security::verify_safe_media_bytes;
 use crate::services::ytdlp::{
-    append_ytdlp_max_audio_args, configure_hidden_command, kill_child_tree, move_file_to_dir,
-    parse_ytdlp_progress_line, remove_dir_with_retry, TempStagingDir,
+    append_ytdlp_max_audio_args, configure_hidden_command, format_ytdlp_error, kill_child_tree,
+    move_file_to_dir, parse_ytdlp_progress_line, remove_dir_with_retry, TempStagingDir,
 };
 use crate::utils::{format_duration, sanitize_filename};
 
@@ -352,6 +352,25 @@ pub async fn download_spotify_track(
         j.message = Some("Descargando audio de máxima fidelidad...".to_string());
     });
 
+    let stderr = child.stderr.take();
+    let stderr_task = tokio::spawn(async move {
+        let mut collected: Vec<String> = Vec::new();
+        if let Some(err_pipe) = stderr {
+            let mut err_reader = BufReader::new(err_pipe).lines();
+            while let Ok(Some(line)) = err_reader.next_line().await {
+                if line.trim_start().starts_with("ERROR:") {
+                    collected.push(line);
+                } else {
+                    if collected.len() >= 40 {
+                        collected.remove(0);
+                    }
+                    collected.push(line);
+                }
+            }
+        }
+        collected
+    });
+
     if let Some(stdout) = child.stdout.take() {
         let mut reader = BufReader::new(stdout).lines();
         loop {
@@ -359,6 +378,7 @@ pub async fn download_spotify_track(
                 _ = cancel_rx.changed() => {
                     if *cancel_rx.borrow() {
                         kill_child_tree(&mut child).await;
+                        stderr_task.abort();
                         remove_dir_with_retry(&staging.path).await;
                         return Err("Descarga cancelada por el usuario.".to_string());
                     }
@@ -398,6 +418,7 @@ pub async fn download_spotify_track(
     let exit_status = tokio::select! {
         _ = cancel_rx.changed() => {
             kill_child_tree(&mut child).await;
+            stderr_task.abort();
             remove_dir_with_retry(&staging.path).await;
             return Err("Descarga cancelada por el usuario.".to_string());
         }
@@ -406,8 +427,21 @@ pub async fn download_spotify_track(
         }
     };
 
+    let stderr_lines = tokio::time::timeout(std::time::Duration::from_secs(3), stderr_task)
+        .await
+        .ok()
+        .and_then(|r| r.ok())
+        .unwrap_or_default();
+
     if !exit_status.success() || !temp_audio.exists() {
         remove_dir_with_retry(&staging.path).await;
+        if !exit_status.success() {
+            return Err(format!(
+                "{} ({})",
+                format_ytdlp_error(exit_status.code(), &stderr_lines, false),
+                track.name
+            ));
+        }
         return Err(format!("No se pudo descargar audio de {}", track.name));
     }
 

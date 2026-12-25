@@ -24,6 +24,9 @@ bin/
 *.exe
 *.dll
 
+# Herramientas portables de desarrollo locales (no subir a Git)
+.tools/
+
 # Scripts de diagnóstico y laboratorio
 scratch/
 diag_*.js

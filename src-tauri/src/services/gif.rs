@@ -3,6 +3,7 @@ use std::process::Stdio;
 use std::sync::Arc;
 
 use chrono::Utc;
+use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::Command;
 use tokio::sync::watch;
 
@@ -85,14 +86,36 @@ pub async fn convert_video_to_gif(
         .spawn()
         .map_err(|e| format!("Error al iniciar FFmpeg: {e}"))?;
 
+    let stderr = child.stderr.take();
+    let stderr_task = tokio::spawn(async move {
+        let mut lines: Vec<String> = Vec::new();
+        if let Some(pipe) = stderr {
+            let mut reader = BufReader::new(pipe).lines();
+            while let Ok(Some(line)) = reader.next_line().await {
+                if lines.len() >= 25 {
+                    lines.remove(0);
+                }
+                lines.push(line);
+            }
+        }
+        lines
+    });
+
     let status = tokio::select! {
         _ = cancel_rx.changed() => {
             kill_child_tree(&mut child).await;
+            stderr_task.abort();
             remove_dir_with_retry(&staging.path).await;
             return Err("Conversión a GIF cancelada.".to_string());
         }
         res = child.wait() => res.map_err(|e| format!("Error ejecutando FFmpeg: {e}"))?
     };
+
+    let stderr_lines = tokio::time::timeout(std::time::Duration::from_secs(3), stderr_task)
+        .await
+        .ok()
+        .and_then(|r| r.ok())
+        .unwrap_or_default();
 
     if *cancel_rx.borrow() {
         remove_dir_with_retry(&staging.path).await;
@@ -101,7 +124,17 @@ pub async fn convert_video_to_gif(
 
     if !status.success() || !staged_target.exists() {
         remove_dir_with_retry(&staging.path).await;
-        return Err(format!("FFmpeg falló al generar el GIF (código {:?})", status.code()));
+        let detail = stderr_lines
+            .iter()
+            .rev()
+            .map(|l| l.trim())
+            .find(|l| !l.is_empty())
+            .map(|l| format!(": {}", l.chars().take(220).collect::<String>()))
+            .unwrap_or_default();
+        return Err(format!(
+            "FFmpeg falló al generar el GIF (código {:?}){detail}",
+            status.code()
+        ));
     }
 
     let final_gif = move_file_to_dir(&staged_target, &opts.output_dir)?;

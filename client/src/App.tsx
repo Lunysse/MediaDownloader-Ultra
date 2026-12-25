@@ -147,6 +147,7 @@ export function App() {
   const aluneQueueRef = useRef<Map<string, { title?: string; sourcePlatform?: string }>>(new Map());
   const activeTabRef = useRef<TabId>(activeTab);
   activeTabRef.current = activeTab;
+  const hasActiveJobsRef = useRef(false);
 
   const {
     connected,
@@ -159,6 +160,10 @@ export function App() {
     dismissJob,
     clearFinishedJobs
   } = useDownloadSocket();
+
+  hasActiveJobsRef.current = jobs.some(
+    (j) => !['completed', 'cancelled', 'error'].includes(j.status)
+  );
 
   const handleSwitchPlatform = useCallback((targetTab: TabId, pastedUrl: string) => {
     setPendingUrl({ tab: targetTab, url: pastedUrl });
@@ -328,8 +333,25 @@ export function App() {
     const timer = window.setTimeout(() => {
       void runUpdateCheck(true);
     }, 2800);
-    return () => window.clearTimeout(timer);
-  }, [runUpdateCheck]);
+    // Verificación automática silenciosa de yt-dlp (SHA-256) al iniciar para prevenir errores por extractor obsoleto
+    const ytDlpTimer = window.setTimeout(() => {
+      if (hasActiveJobsRef.current) return;
+      api
+        .updateYtDlp()
+        .then((res) => {
+          if (res.updated) {
+            notify(res.message, 'success');
+          }
+        })
+        .catch(() => {
+          // Silencioso en segundo plano si no hay conexión o GitHub no responde
+        });
+    }, 6500);
+    return () => {
+      window.clearTimeout(timer);
+      window.clearTimeout(ytDlpTimer);
+    };
+  }, [notify, runUpdateCheck]);
 
   const handleToggleAnimations = useCallback(() => {
     setAnimationsEnabled((prev) => {

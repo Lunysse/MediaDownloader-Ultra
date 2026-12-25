@@ -360,8 +360,12 @@ impl AppConfigState {
             "ffprobe".to_string()
         };
 
-        let local_deno = bin_dir.join(if is_win { "deno.exe" } else { "deno" });
-        let deno_cmd = if local_deno.exists() {
+        let deno_bin_name = if is_win { "deno.exe" } else { "deno" };
+        let user_deno = self.user_bin_dir.join(deno_bin_name);
+        let local_deno = bin_dir.join(deno_bin_name);
+        let deno_cmd = if user_deno.exists() {
+            Some(user_deno.to_string_lossy().to_string())
+        } else if local_deno.exists() {
             Some(local_deno.to_string_lossy().to_string())
         } else {
             None

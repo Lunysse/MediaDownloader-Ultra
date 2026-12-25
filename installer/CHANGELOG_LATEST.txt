@@ -1,4 +1,4 @@
-Audio a 320 kbps CBR reales en TikTok (y YouTube, Spotify, X, Facebook y Alune en MP3/M4A + lossless FLAC/WAV sin recompresión)
-Editor Alune Studio a pantalla completa con transición fluida estilo Premiere Pro, acciones directas en timeline (Cortar Ya, Quitar Audio Ya, Separar Ya, GIF Ya, clic en A1 para silenciar), y todos los contenedores (MP4, MKV, MOV, WEBM, AVI, GIF)
-Drag & Drop dual real: arrastra videos desde Windows Explorer o desde las miniaturas de Actividad en Vivo directo a Editor Alune o Video a GIF sin consumir RAM extra
-Optimización profunda de CPU y RAM (auroras sin blur filter GPU, nieve 30 FPS con caché y carga lazy por pestañas) + nuevo interruptor «Animaciones UI» para Modo Rendimiento casi 0% CPU en reposo
+Motor yt-dlp actualizado a 2026.12.12 (verificado con SHA-256) y auto-actualización silenciosa al iniciar para evitar errores por extractores obsoletos
+Lectura concurrente de stderr en YouTube, Spotify y Video a GIF para evitar bloqueos y mostrar el motivo real del error en español (HTTP 429, verificación de sesión, HTTP 403, formato no disponible)
+Corregida la detección de la última versión en el actualizador de yt-dlp tras el cambio de redirección de GitHub Releases (release-assets.githubusercontent.com)
+Resolución coherente de deno.exe priorizando la carpeta de usuario antes que bin/ y mejoras de estabilidad general
