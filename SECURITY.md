@@ -16,7 +16,7 @@ MediaDownloader Ultra está diseñado con un enfoque **100% local, sin servidore
 Cada lanzamiento oficial incluye un archivo `SHA256SUMS.txt`. Puedes comprobar tu instalador en Windows PowerShell:
 
 ```powershell
-Get-FileHash .\MediaDownloaderUltra_Setup_5.8.1.exe -Algorithm SHA256
+Get-FileHash .\MediaDownloaderUltra_Setup_5.8.2.exe -Algorithm SHA256
 ```
 
 Compara el hash resultante con el publicado en `SHA256SUMS.txt` dentro del mismo Release.
