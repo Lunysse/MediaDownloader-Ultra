@@ -169,42 +169,24 @@ fn build_youtube_qualities(heights: Vec<u32>) -> Vec<QualityOption> {
     qualities
 }
 
-/// Consulta nativa ultra-rápida (~0.35s) vía YouTube InnerTube (ANDROID_VR) sin arrancar yt-dlp.exe.
-async fn fetch_youtube_innertube_fast(client: &Client, video_id: &str, original_url: &str) -> Option<Value> {
-    let body = json!({
-        "videoId": video_id,
-        "context": {
-            "client": {
-                "clientName": "ANDROID_VR",
-                "clientVersion": "1.56.21",
-                "deviceMake": "Oculus",
-                "deviceModel": "Quest 3",
-                "osName": "Android",
-                "osVersion": "12L",
-                "hl": "es"
-            }
-        }
-    });
-
-    let resp = client
-        .post("https://www.youtube.com/youtubei/v1/player?prettyPrint=false")
-        .header(
-            "User-Agent",
-            "com.google.android.apps.youtube.vr.oculus/1.56.21 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
-        )
-        .timeout(Duration::from_secs(6))
-        .json(&body)
-        .send()
-        .await
-        .ok()?;
-
-    if !resp.status().is_success() {
+fn parse_innertube_player_response(
+    data: &Value,
+    video_id: &str,
+    original_url: &str,
+) -> Option<Value> {
+    let playability = data
+        .pointer("/playabilityStatus/status")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+    if !playability.eq_ignore_ascii_case("OK") {
         return None;
     }
 
-    let data: Value = resp.json().await.ok()?;
     let details = data.get("videoDetails")?;
-    let title = details.get("title").and_then(|v| v.as_str()).filter(|s| !s.is_empty())?;
+    let title = details
+        .get("title")
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.is_empty())?;
     let uploader = details
         .get("author")
         .and_then(|v| v.as_str())
@@ -224,7 +206,9 @@ async fn fetch_youtube_innertube_fast(client: &Client, video_id: &str, original_
         if let Some(arr) = data.pointer(key).and_then(|v| v.as_array()) {
             for f in arr {
                 if let Some(h) = f.get("height").and_then(|v| v.as_u64()) {
-                    height_set.insert(h as u32);
+                    if h > 0 {
+                        height_set.insert(h as u32);
+                    }
                 }
             }
         }
@@ -257,6 +241,92 @@ async fn fetch_youtube_innertube_fast(client: &Client, video_id: &str, original_
         "url": original_url,
         "qualities": build_youtube_qualities(heights)
     }))
+}
+
+/// Consulta nativa ultra-rápida (~0.4–0.6s) vía YouTube InnerTube probando en cascada
+/// `IOS` → `ANDROID` → `ANDROID_VR` sin cookies ni arrancar yt-dlp.exe.
+async fn fetch_youtube_innertube_fast(
+    client: &Client,
+    video_id: &str,
+    original_url: &str,
+) -> Option<Value> {
+    let clients: [(&str, Value); 3] = [
+        (
+            "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)",
+            json!({
+                "videoId": video_id,
+                "context": {
+                    "client": {
+                        "clientName": "IOS",
+                        "clientVersion": "20.10.4",
+                        "deviceMake": "Apple",
+                        "deviceModel": "iPhone16,2",
+                        "osName": "iPhone",
+                        "osVersion": "18.3.2.22D82",
+                        "hl": "es"
+                    }
+                }
+            }),
+        ),
+        (
+            "com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip",
+            json!({
+                "videoId": video_id,
+                "context": {
+                    "client": {
+                        "clientName": "ANDROID",
+                        "clientVersion": "20.10.38",
+                        "androidSdkVersion": 34,
+                        "hl": "es"
+                    }
+                }
+            }),
+        ),
+        (
+            "com.google.android.apps.youtube.vr.oculus/1.56.21 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
+            json!({
+                "videoId": video_id,
+                "context": {
+                    "client": {
+                        "clientName": "ANDROID_VR",
+                        "clientVersion": "1.56.21",
+                        "deviceMake": "Oculus",
+                        "deviceModel": "Quest 3",
+                        "osName": "Android",
+                        "osVersion": "12L",
+                        "hl": "es"
+                    }
+                }
+            }),
+        ),
+    ];
+
+    for (user_agent, body) in clients {
+        let Ok(resp) = client
+            .post("https://www.youtube.com/youtubei/v1/player?prettyPrint=false")
+            .header("User-Agent", user_agent)
+            .timeout(Duration::from_secs(4))
+            .json(&body)
+            .send()
+            .await
+        else {
+            continue;
+        };
+
+        if !resp.status().is_success() {
+            continue;
+        }
+
+        let Ok(data) = resp.json::<Value>().await else {
+            continue;
+        };
+
+        if let Some(parsed) = parse_innertube_player_response(&data, video_id, original_url) {
+            return Some(parsed);
+        }
+    }
+
+    None
 }
 
 pub async fn get_youtube_info(client: &Client, bins: &BinaryPaths, url: &str) -> Result<Value, String> {
@@ -1166,5 +1236,67 @@ mod tests {
 
         let empty: Vec<String> = Vec::new();
         assert!(format_ytdlp_error(Some(2), &empty, false).contains("Some(2)"));
+    }
+
+    #[test]
+    fn test_parse_innertube_player_response_guards_and_formats() {
+        let login_req = json!({
+            "playabilityStatus": { "status": "LOGIN_REQUIRED", "reason": "Sign in to confirm" }
+        });
+        assert!(parse_innertube_player_response(
+            &login_req,
+            "jNQXAC9IVRw",
+            "https://www.youtube.com/watch?v=jNQXAC9IVRw"
+        )
+        .is_none());
+
+        let unplayable = json!({
+            "playabilityStatus": { "status": "UNPLAYABLE" },
+            "videoDetails": { "title": "Test", "author": "Canal" }
+        });
+        assert!(parse_innertube_player_response(
+            &unplayable,
+            "abc12345678",
+            "https://www.youtube.com/watch?v=abc12345678"
+        )
+        .is_none());
+
+        let ok = json!({
+            "playabilityStatus": { "status": "OK" },
+            "videoDetails": {
+                "title": "Demo &amp; Test",
+                "author": "Canal Oficial",
+                "lengthSeconds": "213",
+                "viewCount": "42000",
+                "thumbnail": {
+                    "thumbnails": [
+                        { "url": "https://i.ytimg.com/vi/dQw4w9WgXcQ/default.jpg" },
+                        { "url": "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg" }
+                    ]
+                }
+            },
+            "streamingData": {
+                "adaptiveFormats": [
+                    { "height": 0 },
+                    { "height": 720 },
+                    { "height": 2160 }
+                ]
+            }
+        });
+        let parsed = parse_innertube_player_response(
+            &ok,
+            "dQw4w9WgXcQ",
+            "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+        )
+        .expect("debe aceptar respuesta OK con videoDetails");
+        assert_eq!(parsed["title"], "Demo & Test");
+        assert_eq!(parsed["uploader"], "Canal Oficial");
+        assert_eq!(parsed["durationFormatted"], "3:33");
+        assert_eq!(parsed["viewCount"], 42000);
+        assert_eq!(
+            parsed["thumbnail"],
+            "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"
+        );
+        assert_eq!(parsed["qualities"][0]["height"], 2160);
     }
 }
